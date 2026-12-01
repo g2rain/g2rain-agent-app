@@ -79,6 +79,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue';
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router';
+import { navigateBack } from '@/runtime/router/back-stack';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { t } from '@platform/i18n';
 import { useLocaleStore } from '@platform/stores/locale.store';
@@ -155,9 +156,9 @@ function hasRoute(path: string): boolean {
   return router.resolve(path).matched.length > 0;
 }
 
+/** 返回上一页；直接打开或刷新进入时退回列表页 */
 function goBack(): void {
-  if (hasRoute(listPath.value)) void router.push(listPath.value);
-  else void router.back();
+  navigateBack(router, hasRoute(listPath.value) ? listPath.value : null);
 }
 
 async function loadSkills(): Promise<void> {

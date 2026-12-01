@@ -5,6 +5,7 @@ import { env } from '@shared/env';
 import { isAloneMode, isQiankunRuntime } from '@shared/utils/mode.util';
 import { authRoutes } from './auth.router';
 import { homeRoutes } from './home.router';
+import { trackBackStack } from './back-stack';
 
 /**
  * 创建路由
@@ -43,6 +44,7 @@ export function createAppRouter(resourceRoutes: RouteRecordRaw[]) {
     // 添加 catch-all 路由，避免路由未匹配时出错
     strict: false,
   });
+  trackBackStack(router);
 
   // 调试：验证路由注册情况
   if ((import.meta.env as any).DEV) {

@@ -78,6 +78,7 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, onBeforeUnmount, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
+import { navigateBack } from '@/runtime/router/back-stack';
 import { t } from '@platform/i18n';
 import { useLocaleStore } from '@platform/stores/locale.store';
 import { CopyText, StatusDot } from '@/components';
@@ -154,13 +155,15 @@ function hasRoute(path: string): boolean {
   return router.resolve(path).matched.length > 0;
 }
 
+/** 返回上一页；直接打开或刷新进入时退回所属对话，没有对话时退回对话列表 */
 function goBack(): void {
   const conversationId = bundle.value?.task.conversationId;
-  if (conversationId) {
-    void router.push({ path: CONVERSATION_DETAIL_PATH, query: { conversationId } });
-    return;
-  }
-  void router.push({ path: CONVERSATION_PATH });
+  navigateBack(
+    router,
+    conversationId
+      ? { path: CONVERSATION_DETAIL_PATH, query: { conversationId } }
+      : { path: CONVERSATION_PATH },
+  );
 }
 
 let loadSeq = 0;

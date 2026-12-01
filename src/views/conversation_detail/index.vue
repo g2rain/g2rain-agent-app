@@ -126,6 +126,7 @@
 import { computed, nextTick, reactive, ref, shallowRef, watch } from 'vue';
 import { Bottom, Top } from '@element-plus/icons-vue';
 import { useRoute, useRouter } from 'vue-router';
+import { navigateBack } from '@/runtime/router/back-stack';
 import { t } from '@platform/i18n';
 import { useLocaleStore } from '@platform/stores/locale.store';
 import { CopyText, StatusDot, useFitHeight } from '@/components';
@@ -505,8 +506,9 @@ function hasRoute(path: string): boolean {
   return router.resolve(path).matched.length > 0;
 }
 
+/** 返回上一页；直接打开或刷新进入时退回对话列表 */
 function goBack(): void {
-  void router.push({ path: CONVERSATION_PATH });
+  navigateBack(router, { path: CONVERSATION_PATH });
 }
 
 watch(conversationId, () => void open(), { immediate: true });
