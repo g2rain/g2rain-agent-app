@@ -8,7 +8,34 @@ export enum TaskStatus {
   SUSPENDED = 'SUSPENDED',
   SUCCEEDED = 'SUCCEEDED',
   FAILED = 'FAILED',
-  CANCELED = 'CANCELED',
+  CANCELLED = 'CANCELLED',
+}
+
+/** 外部服务接入方式（mcp_external_service.protocol） */
+export enum ServiceProtocol {
+  OPENAPI = 'OPENAPI',
+  MCP = 'MCP',
+}
+
+/** MCP 工具同步状态 */
+export enum SyncState {
+  NEW = 'NEW',
+  CHANGED = 'CHANGED',
+  UNCHANGED = 'UNCHANGED',
+  REMOVED = 'REMOVED',
+}
+
+/** 工具拦截环节（tool_block_record.blocked_by） */
+export enum ToolStage {
+  WRITE_SCOPE = 'WRITE_SCOPE',
+  ARG_POLICY = 'ARG_POLICY',
+  ARG_BINDING = 'ARG_BINDING',
+  PARAM_CONTRACT = 'PARAM_CONTRACT',
+  GUARD = 'GUARD',
+  FINGERPRINT = 'FINGERPRINT',
+  WRITE_GATE = 'WRITE_GATE',
+  EVIDENCE = 'EVIDENCE',
+  RESPONSE_CONTRACT = 'RESPONSE_CONTRACT',
 }
 
 /** 节点状态（task_graph_node.status） */
@@ -103,5 +130,5 @@ export enum ModelProtocol {
 export const TERMINAL_TASK_STATUSES: ReadonlySet<string> = new Set([
   TaskStatus.SUCCEEDED,
   TaskStatus.FAILED,
-  TaskStatus.CANCELED,
+  TaskStatus.CANCELLED,
 ]);

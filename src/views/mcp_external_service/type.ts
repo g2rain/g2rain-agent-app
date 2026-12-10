@@ -4,6 +4,13 @@
 
 import type { BaseSelectListDto, BaseVo } from '@platform/types/api.type';
 
+/** 外部服务请求头 */
+export interface ServiceHeader {
+  name: string;
+  value: string;
+  secret: boolean;
+}
+
 /**
  * 外部服务表接口
  */
@@ -12,6 +19,8 @@ export interface McpExternalService extends BaseVo {
   organName?: string;
   name: string;
   endpoint: string;
+  protocol: string;
+  headers: ServiceHeader[] | null;
   resourceType: string;
   status: string;
   description: string | null;
@@ -25,6 +34,8 @@ export interface McpExternalServicePayload {
   organId?: number;
   name?: string;
   endpoint?: string;
+  protocol?: string;
+  headers?: ServiceHeader[] | null;
   resourceType?: string;
   description?: string;
 }
@@ -43,4 +54,3 @@ export interface McpExternalServiceQuery extends BaseSelectListDto {
   status?: string;
   description?: string;
 }
-

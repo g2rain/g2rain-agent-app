@@ -17,6 +17,7 @@
         <div class="turn__reply" :data-mid="reply.messageId">
           <span class="turn__avatar">AI</span>
           <MarkdownViewer :content="reply.content" :locale="locale" />
+          <ReplyTables :attachments="reply.attachments" />
         </div>
         <button
           v-if="isFinal(reply)"
@@ -58,6 +59,7 @@ import { defineAsyncComponent } from 'vue';
 import { t } from '@platform/i18n';
 import { StatusDot } from '@/components';
 import { describeStatus, elapsed, formatDuration, shortId } from '@runtime/console';
+import ReplyTables from './ReplyTables.vue';
 import { approvalOutcome, type ApprovalOutcome, type Turn } from '../turns';
 import type { ChatMessageVo, TaskResumeRecordVo } from '../type';
 

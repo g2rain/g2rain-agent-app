@@ -55,39 +55,42 @@
             {{ $t('AGENT_SKILL_TAB_CONTRACT', '执行契约') }}
             <span v-if="errorCount" class="skill-drawer__badge">⚠ {{ errorCount }}</span>
           </template>
-          <ContractPanel v-if="tab === 'contract'" v-model="contract" :tool-names="enabledToolNames" :tools="toolMeta" :issues="issues" />
+          <ContractPanel
+            v-if="tab === 'contract'"
+            :key="String(skillId ?? 'new')"
+            v-model="contract"
+            :tools="toolMeta"
+            :issues="issues"
+          />
         </el-tab-pane>
 
-        <el-tab-pane :label="`${$t('AGENT_SKILL_TAB_TOOLS', '工具')} ${toolBindings.length}`" name="tools" :disabled="!skillId">
+        <el-tab-pane :label="`${$t('AGENT_SKILL_TAB_TOOLS', '工具')} ${toolNames.length}`" name="tools">
           <div class="skill-drawer__tools-bar">
-            <span class="skill-drawer__muted">{{ $t('AGENT_SKILL_TOOLS_HINT', '技能可调用的业务工具；每个工具建议都在执行契约中配置') }}</span>
+            <span class="skill-drawer__muted">{{ $t('AGENT_SKILL_TOOLS_HINT', '工具清单即执行契约 tools 的键；添加与移除只改编辑中的契约，随保存一起提交') }}</span>
             <el-button v-permission="'skill:edit'" @click="pickerOpen = true">{{ $t('AGENT_SKILL_ADD_TOOL', '添加工具') }}</el-button>
           </div>
-          <el-table :data="toolBindings" size="small">
+          <el-table :data="toolNames" size="small">
             <el-table-column :label="$t('AGENT_TRACE_TOOL', '工具')" min-width="240">
               <template #default="{ row }">
-                <code class="skill-drawer__code">{{ row.toolName }}</code>
-                <span v-if="isWriteName(row.toolName)" class="skill-drawer__write">{{ $t('AGENT_TRACE_WRITE', '写') }}</span>
+                <code class="skill-drawer__code">{{ row }}</code>
+                <span v-if="isWriteName(row)" class="skill-drawer__write">{{ $t('AGENT_TRACE_WRITE', '写') }}</span>
               </template>
             </el-table-column>
             <el-table-column :label="$t('G2_FIELD_TITLE', '标题')" min-width="160">
-              <template #default="{ row }">{{ toolMeta.find((m) => m.name === row.toolName)?.title ?? EMPTY }}</template>
+              <template #default="{ row }">{{ toolMeta.find((m) => m.name === row)?.title ?? EMPTY }}</template>
             </el-table-column>
-            <el-table-column :label="$t('AGENT_SKILL_TAB_CONTRACT', '执行契约')" width="110">
+            <el-table-column :label="$t('G2_FIELD_STATUS', '状态')" min-width="180">
               <template #default="{ row }">
-                <StatusDot v-if="configuredTools.has(row.toolName)" tone="success" :label="$t('G2_LBL_CONFIGURED', '已配置')" />
-                <StatusDot v-else tone="waiting" :label="$t('G2_LBL_UNCONFIGURED', '未配置')" />
-              </template>
-            </el-table-column>
-            <el-table-column :label="$t('AGENT_FIELD_ENABLED', '启用')" width="80">
-              <template #default="{ row }">
-                <el-switch :model-value="row.enabledFlag === 1" size="small"
-                  @change="(on: string | number | boolean) => toggleTool(row, !!on)" />
-              </template>
-            </el-table-column>
-            <el-table-column :label="$t('G2_FIELD_REMARK', '备注')" min-width="200">
-              <template #default="{ row }">
-                <el-input v-model="row.description" size="small" @change="saveTool(row)" />
+                <StatusDot
+                  v-if="toolMeta.some((m) => m.name === row)"
+                  tone="success"
+                  :label="$t('G2_LBL_NORMAL', '正常')"
+                />
+                <StatusDot
+                  v-else
+                  tone="waiting"
+                  :label="$t('AGENT_SKILL_TOOL_MISSING', '工具不存在或已停用')"
+                />
               </template>
             </el-table-column>
             <el-table-column width="70">
@@ -117,7 +120,7 @@
     <ToolPicker
       :visible="pickerOpen"
       :hide-customer="isPlatform"
-      :excluded="toolBindings.map((b) => b.toolName)"
+      :excluded="toolNames"
       :title="$t('AGENT_SKILL_ADD_TOOL', '添加工具')"
       :search-placeholder="$t('AGENT_TOOL_SEARCH', '搜索工具名或标题')"
       :empty-text="$t('AGENT_TOOL_EMPTY', '没有可用的工具')"
@@ -135,19 +138,26 @@ import { ElMessage, ElMessageBox } from 'element-plus';
 import { t } from '@platform/i18n';
 import { StatusDot } from '@/components';
 import { EMPTY, ResourceType } from '@runtime/console';
-import { McpToolProfileApi, ToolPicker, type McpToolMetaVo, type McpToolOptionVo } from '@/views/mcp_tool_profile';
+import { isWriteOption, McpToolProfileApi, ToolPicker, type McpToolMetaVo, type McpToolOptionVo } from '@/views/mcp_tool_profile';
 import ContractPanel from './ContractPanel.vue';
 import SkillRevisions from './SkillRevisions.vue';
 import { AgentDetailApi } from '../api';
-import { parseContract, SOURCE_TYPE } from '../contract';
+import {
+  contractToolNames,
+  isOntologySource,
+  parseContract,
+  SOURCE_TYPE,
+  stringifyContract,
+  toolSkeleton,
+} from '../contract';
 import { lintContract } from '../contract-lint';
-import type { SkillProfilePayload, SkillToolBindingVo } from '../type';
+import type { SkillProfilePayload } from '../type';
 
 const MarkdownEditor = defineAsyncComponent(() => import('@/components/markdown').then((m) => m.MarkdownEditor));
 
 /**
  * 技能配置：基本信息、操作手册、执行契约、工具。
- * skillId 为 null 时新建，保存时写入当前 agentId。
+ * 工具清单即契约 tools 的键；skillId 为 null 时新建，保存时写入当前 agentId。
  */
 const props = defineProps<{
   visible: boolean;
@@ -155,7 +165,7 @@ const props = defineProps<{
   agentId: number;
   /** 所属智能体类型；新建技能时写入，后端仍会按智能体再写死 */
   agentResourceType?: string;
-  /** 所属智能体的机构；新增技能、绑定工具时带上 */
+  /** 所属智能体的机构；新增技能时带上 */
   organId?: number | null;
   locale: string;
   initialTab?: string;
@@ -172,24 +182,19 @@ const form = ref<SkillProfilePayload>({});
 const manual = ref('');
 const contract = ref('');
 const snapshot = ref('');
-const toolBindings = ref<SkillToolBindingVo[]>([]);
 const toolMeta = ref<McpToolMetaVo[]>([]);
 
 const isPlatform = computed(() => form.value.resourceType === ResourceType.PLATFORM);
 
-const enabledToolNames = computed(() => toolBindings.value.filter((b) => b.enabledFlag === 1).map((b) => b.toolName));
-const issues = computed(() => lintContract(contract.value, enabledToolNames.value));
+const toolNames = computed(() => contractToolNames(contract.value));
+const issues = computed(() => lintContract(contract.value));
 const errorCount = computed(() => issues.value.filter((i) => i.severity === 'error').length);
-const configuredTools = computed(() => {
-  const parsed = parseContract(contract.value);
-  return new Set(parsed.ok ? Object.keys(parsed.contract.tools ?? {}) : []);
-});
 const current = () => JSON.stringify([form.value, manual.value, contract.value]);
 const dirty = computed(() => !loading.value && current() !== snapshot.value);
 
 function isWriteName(name: string): boolean {
   const meta = toolMeta.value.find((m) => m.name === name);
-  return !!meta && meta.method.toUpperCase() !== 'GET';
+  return !!meta && isWriteOption(meta);
 }
 
 async function load(): Promise<void> {
@@ -198,14 +203,10 @@ async function load(): Promise<void> {
   try {
     toolMeta.value = [];
     if (props.skillId) {
-      const [skill, tools] = await Promise.all([
-        AgentDetailApi.skill(props.skillId),
-        AgentDetailApi.skillTools(props.skillId),
-      ]);
+      const skill = await AgentDetailApi.skill(props.skillId);
       form.value = skill ? { ...skill } : {};
       manual.value = skill?.skillManual ?? '';
       contract.value = skill?.skillContract ?? '{}';
-      toolBindings.value = tools;
       await loadMeta();
     } else {
       form.value = {
@@ -219,7 +220,6 @@ async function load(): Promise<void> {
         null,
         2,
       );
-      toolBindings.value = [];
     }
   } catch {
     // 请求失败已由 http 层统一提示
@@ -271,51 +271,52 @@ async function save(): Promise<void> {
   }
 }
 
-/** 补查尚未取过元数据的已绑定工具 */
+/** 补查尚未取过元数据的工具 */
 async function loadMeta(): Promise<void> {
   const known = new Set(toolMeta.value.map((m) => m.name));
-  const missing = [...new Set(toolBindings.value.map((b) => b.toolName))].filter((name) => !known.has(name));
+  const missing = toolNames.value.filter((name) => !known.has(name));
   if (missing.length === 0) return;
   const metas = await McpToolProfileApi.metas(missing).catch(() => []);
   toolMeta.value = [...toolMeta.value, ...metas];
 }
 
-async function refreshTools(): Promise<void> {
-  if (!props.skillId) return;
-  toolBindings.value = await AgentDetailApi.skillTools(props.skillId);
-  await loadMeta();
-}
-
 async function addTools(tools: McpToolOptionVo[]): Promise<void> {
   pickerOpen.value = false;
-  if (!props.skillId) return;
-  // 新增后端固定启用，不必传 enabledFlag
-  await Promise.all(tools.map((tool) => AgentDetailApi.saveSkillTool({
-    skillId: props.skillId!,
-    toolName: tool.name,
-    organId: form.value.organId ?? props.organId ?? undefined,
-  })));
-  await refreshTools();
+  const parsed = parseContract(contract.value);
+  if (!parsed.ok) {
+    ElMessage.warning(t('AGENT_LINT_INVALID', '契约不是合法的 JSON 对象'));
+    return;
+  }
+  const names = tools.map((tool) => tool.name);
+  const metas = await McpToolProfileApi.metas(names);
+  const metaByName = new Map(metas.map((meta) => [meta.name, meta]));
+  const nextTools = { ...(parsed.contract.tools ?? {}) };
+  const ontology = isOntologySource(parsed.contract);
+  for (const tool of tools) {
+    if (nextTools[tool.name]) continue;
+    const meta = metaByName.get(tool.name);
+    nextTools[tool.name] = !ontology && meta ? toolSkeleton(meta) : {};
+  }
+  contract.value = stringifyContract({ ...parsed.contract, tools: nextTools });
+  const known = new Set(toolMeta.value.map((meta) => meta.name));
+  toolMeta.value = [...toolMeta.value, ...metas.filter((meta) => !known.has(meta.name))];
 }
 
-async function toggleTool(binding: SkillToolBindingVo, on: boolean): Promise<void> {
-  await AgentDetailApi.updateSkillToolEnabled(binding.id, on ? 1 : 0);
-  await refreshTools();
-}
-
-async function saveTool(binding: SkillToolBindingVo): Promise<void> {
-  await AgentDetailApi.saveSkillTool(binding);
-}
-
-async function removeTool(binding: SkillToolBindingVo): Promise<void> {
+async function removeTool(name: string): Promise<void> {
   const ok = await ElMessageBox.confirm(
-    t('AGENT_SKILL_REMOVE_TOOL_CONFIRM', { name: binding.toolName }, '移除工具 {name}？契约中的配置不会被删除。'),
+    t('AGENT_SKILL_REMOVE_TOOL_CONFIRM', { name }, '从契约中移除工具 {name}？'),
     t('G2_LBL_TIP', '提示'),
     { type: 'warning' },
   ).then(() => true, () => false);
   if (!ok) return;
-  await AgentDetailApi.removeSkillTool(binding.id);
-  await refreshTools();
+  const parsed = parseContract(contract.value);
+  if (!parsed.ok) {
+    ElMessage.warning(t('AGENT_LINT_INVALID', '契约不是合法的 JSON 对象'));
+    return;
+  }
+  const nextTools = { ...(parsed.contract.tools ?? {}) };
+  delete nextTools[name];
+  contract.value = stringifyContract({ ...parsed.contract, tools: nextTools });
 }
 
 /** 有未保存修改时关闭需确认 */

@@ -28,7 +28,6 @@ const STATUS_META: Record<string, StatusMeta> = {
   TIMEOUT: { tone: 'danger', code: 'AGENT_STATUS_TIMEOUT', text: '超时' },
   UNKNOWN: { tone: 'danger', code: 'AGENT_STATUS_UNKNOWN', text: '结果未知' },
   UNKNOWN_PRE_CALL: { tone: 'danger', code: 'AGENT_STATUS_UNKNOWN_PRE_CALL', text: '未发出' },
-  CANCELED: { tone: 'muted', code: 'AGENT_STATUS_CANCELED', text: '已取消' },
   CANCELLED: { tone: 'muted', code: 'AGENT_STATUS_CANCELLED', text: '已取消' },
   SKIPPED: { tone: 'muted', code: 'AGENT_STATUS_SKIPPED', text: '已跳过' },
   INACTIVE: { tone: 'muted', code: 'AGENT_STATUS_INACTIVE', text: '停用' },

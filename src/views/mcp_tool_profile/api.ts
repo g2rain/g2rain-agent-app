@@ -12,6 +12,7 @@ import type {
   McpToolProfile,
   McpToolProfilePayload,
   McpToolProfileQuery,
+  ToolAnnotations,
 } from './type';
 import type { PageData, PageSelectListDto } from '@platform/types/api.type';
 
@@ -78,6 +79,20 @@ export class McpToolProfileApi {
     return res.data;
   }
 
+  /** MCP 服务工具同步预览 */
+  static async previewMcp(serviceId: number): Promise<ConvertedOperation[]> {
+    const http = getHttpClient('default');
+    const res = await http.post<ConvertedOperation[]>(`${base}/mcp_tool_profile/mcp/preview/${serviceId}`);
+    return res.data || [];
+  }
+
+  /** MCP 服务工具同步确认；REMOVED 工具由服务端自动停用 */
+  static async confirmMcp(payload: { serviceId: number; originNames: string[] }): Promise<McpToolImportResult> {
+    const http = getHttpClient('default');
+    const res = await http.post<McpToolImportResult>(`${base}/mcp_tool_profile/mcp/confirm`, payload);
+    return res.data;
+  }
+
   /** 技能选择工具：原生、扩展全局可见，租户仅当前机构 */
   static async optionPage(params: McpToolOptionQuery & PageSelectListDto): Promise<PageData<McpToolOptionVo>> {
     const http = getHttpClient('default');
@@ -95,13 +110,16 @@ export class McpToolProfileApi {
 }
 
 export interface ConvertedOperation {
-  method: string;
-  path: string;
+  method?: string | null;
+  path?: string | null;
   name: string;
   description?: string;
   toolName: string;
+  originName?: string | null;
+  annotations?: ToolAnnotations | null;
+  syncState?: string | null;
   inputSchema: string;
-  openapiDocument: string;
+  openapiDocument?: string | null;
   problem?: string;
 }
 

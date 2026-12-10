@@ -55,6 +55,7 @@
 import { computed, ref, watch } from 'vue';
 import type { UploadFile } from 'element-plus';
 import { ElMessage } from 'element-plus';
+import { t } from '@platform/i18n';
 import { McpToolProfileApi, type ConvertedOperation } from '../api';
 
 /**
@@ -120,7 +121,7 @@ async function next(): Promise<void> {
   previewing.value = true;
   try {
     const parsed = await McpToolProfileApi.preview({ serviceId: props.serviceId, document: documentText.value });
-    operations.value = parsed.map((item, index) => ({ ...item, key: `${item.method}:${item.path}:${index}` }));
+    operations.value = parsed.map((item, index) => ({ ...item, key: `${item.method || ''}:${item.path || ''}:${index}` }));
     selected.value = [];
     step.value = 1;
   } finally {
@@ -132,7 +133,13 @@ async function confirm(): Promise<void> {
   submitting.value = true;
   try {
     const result = await McpToolProfileApi.confirmImport({ serviceId: props.serviceId, operations: selected.value });
-    ElMessage.success(`新增 ${result.created}，更新 ${result.updated}，跳过 ${result.skipped}`);
+    ElMessage.success(
+      t(
+        'AGENT_IMPORT_RESULT',
+        { created: result.created, updated: result.updated, skipped: result.skipped },
+        '新增 {created}，更新 {updated}，跳过 {skipped}',
+      ),
+    );
     emit('done');
     emit('close');
   } finally {

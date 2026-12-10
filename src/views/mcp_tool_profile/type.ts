@@ -4,6 +4,13 @@
 
 import type { BaseSelectListDto, BaseVo } from '@platform/types/api.type';
 
+/** MCP 工具注解（均可空） */
+export interface ToolAnnotations {
+  readOnlyHint?: boolean | null;
+  destructiveHint?: boolean | null;
+  idempotentHint?: boolean | null;
+}
+
 /**
  * MCP 工具档案
  */
@@ -16,9 +23,11 @@ export interface McpToolProfile extends BaseVo {
   serviceId: number;
   serviceName: string;
   sourceId: number;
-  method: string;
-  path: string;
-  openapiDocument: string;
+  originName?: string | null;
+  annotations?: ToolAnnotations | null;
+  method: string | null;
+  path: string | null;
+  openapiDocument: string | null;
   inputSchema: string;
   status: string;
   description: string;
@@ -57,7 +66,8 @@ export interface McpToolOptionVo {
   resourceType: string;
   serviceId: number;
   serviceName: string;
-  method: string;
+  method: string | null;
+  annotations?: ToolAnnotations | null;
 }
 
 /** 技能已绑定工具的元数据：契约骨架使用 */

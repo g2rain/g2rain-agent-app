@@ -68,12 +68,12 @@
           </el-table>
         </template>
 
-        <template v-else-if="selectedTool">
+        <template v-else-if="selectedToolConfigured">
           <div class="contract__tool-head">
             <code>{{ selected }}</code>
-            <span>{{ selectedTool.label }}</span>
+            <span>{{ selectedTool?.label }}</span>
             <span v-if="isWriteTool(selectedTool)" class="contract__write">{{ $t('AGENT_TRACE_WRITE', '写') }}</span>
-            <span v-if="selectedTool.confirm" class="contract__muted">{{ $t('AGENT_CONTRACT_CONFIRM', '需确认') }}</span>
+            <span v-if="selectedTool?.confirm" class="contract__muted">{{ $t('AGENT_CONTRACT_CONFIRM', '需确认') }}</span>
           </div>
           <el-table :data="argRows" size="small" border>
             <el-table-column :label="$t('AGENT_CONTRACT_ARG', '参数')" prop="name" min-width="140" />
@@ -97,9 +97,11 @@
           </el-descriptions>
         </template>
 
-        <div v-else class="contract__unconfigured">
-          <p>{{ $t('AGENT_CONTRACT_UNCONFIGURED', { name: selected }, '{name} 已绑定，但还没有配置契约。未配置的工具仍可调用，按只读、无参数约束处理。') }}</p>
-          <el-button type="primary" plain @click="generate">{{ $t('AGENT_CONTRACT_GENERATE', '按参数定义生成契约骨架') }}</el-button>
+        <div v-else-if="selectedToolEmpty" class="contract__unconfigured">
+          <p>{{ $t('AGENT_CONTRACT_UNCONFIGURED', { name: selected }, '{name} 还没有配置契约。') }}</p>
+          <el-button type="primary" plain :disabled="!selectedMeta" @click="generate">
+            {{ $t('AGENT_CONTRACT_GENERATE', '按参数定义生成契约骨架') }}
+          </el-button>
         </div>
 
         <div v-if="segmentPath" class="contract__segment">
@@ -142,7 +144,7 @@ const JsonEditor = defineAsyncComponent(() => import('@/components/json-editor')
  * 执行契约：结构视图逐个工具查看参数与规则，源码视图编辑整份 JSON；两种视图编辑同一份文本。
  * 契约不是合法 JSON 时只显示源码视图。
  */
-const props = defineProps<{ toolNames: string[]; tools: McpToolMetaVo[]; issues: ContractIssue[] }>();
+const props = defineProps<{ tools: McpToolMetaVo[]; issues: ContractIssue[] }>();
 const model = defineModel<string>({ required: true });
 
 const ROOT = '__root';
@@ -158,6 +160,7 @@ const ontologySource = computed(() => isOntologySource(contract.value));
 const diagnostics = computed(() => toDiagnostics(model.value, props.issues));
 const errorCount = computed(() => props.issues.filter((i) => i.severity === 'error').length);
 const warningCount = computed(() => props.issues.filter((i) => i.severity === 'warning').length);
+const selectedMeta = computed(() => props.tools.find((tool) => tool.name === selected.value));
 
 /** 动作语义来源的展示文本：契约自身、本体（带编码），未声明时为空占位 */
 const sourceText = computed(() => {
@@ -178,20 +181,19 @@ const usageLines = computed(() => {
 const count = (map: object | undefined) => Object.keys(map ?? {}).length;
 const entries = (map: Record<string, unknown> | undefined) => Object.entries(map ?? {}).map(([key, value]) => ({ key, value }));
 
-type ToolState = 'ok' | 'unconfigured' | 'unbound';
+type ToolState = 'ok' | 'missing';
 
-/** 工具导航：已绑定 ∪ 已配置，按查询 / 写入分组 */
+/** 工具导航：契约 tools 的键，按查询 / 写入分组；标记区分正常与元数据缺失 */
 const toolGroups = computed(() => {
   const configured = contract.value.tools ?? {};
-  const names = [...new Set([...props.toolNames, ...Object.keys(configured)])];
-  const items = names.map((name) => {
+  const metaNames = new Set(props.tools.map((tool) => tool.name));
+  const items = Object.keys(configured).map((name) => {
     const tool = configured[name];
-    const state: ToolState = !tool ? 'unconfigured' : props.toolNames.includes(name) ? 'ok' : 'unbound';
     return {
       name,
       label: tool?.label ?? name,
-      write: tool ? isWriteTool(tool) : (props.tools.find((m) => m.name === name)?.method ?? 'GET') !== 'GET',
-      state,
+      write: isWriteTool(tool),
+      state: (metaNames.has(name) ? 'ok' : 'missing') as ToolState,
       issues: props.issues.filter((issue) => issueUnder(issue, ['tools', name])).length,
     };
   });
@@ -206,6 +208,12 @@ function navClass(key: string) {
 }
 
 const selectedTool = computed(() => contract.value.tools?.[selected.value]);
+const selectedToolEmpty = computed(
+  () => !!selectedTool.value && Object.keys(selectedTool.value).length === 0,
+);
+const selectedToolConfigured = computed(
+  () => !!selectedTool.value && Object.keys(selectedTool.value).length > 0,
+);
 
 const selectedPath = computed<ContractPath>(() => {
   if (selected.value === ROOT) return [];
@@ -327,9 +335,9 @@ function applySegment(): void {
 }
 
 function generate(): void {
-  const meta = props.tools.find((tool) => tool.name === selected.value);
-  const skeleton = toolSkeleton({ title: meta?.title ?? selected.value, method: meta?.method ?? 'POST', inputSchema: meta?.inputSchema ?? null });
-  write({ ...contract.value, tools: { ...(contract.value.tools ?? {}), [selected.value]: skeleton } });
+  const meta = selectedMeta.value;
+  if (!meta) return;
+  write({ ...contract.value, tools: { ...(contract.value.tools ?? {}), [selected.value]: toolSkeleton(meta) } });
 }
 
 function select(key: string): void {
@@ -360,12 +368,6 @@ watch(view, (value) => {
   const pretty = prettyJson(model.value);
   if (pretty != null && pretty !== model.value) model.value = pretty;
 });
-
-/** 外部切换技能时回到根属性 */
-watch(
-  () => props.toolNames.join(','),
-  () => select(ROOT),
-);
 
 </script>
 
@@ -408,8 +410,7 @@ watch(
 .contract__tool-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .contract__mark { width: 8px; height: 8px; border-radius: 50%; flex: none; }
 .contract__mark.is-ok { background: var(--g2-color-success); }
-.contract__mark.is-unconfigured { border: 1.5px solid var(--g2-color-warning); }
-.contract__mark.is-unbound { border: 1.5px dashed var(--g2-text-placeholder); }
+.contract__mark.is-missing { border: 1.5px solid var(--g2-color-warning); }
 .contract__issue { color: var(--g2-color-warning); font-size: 11px; }
 .contract__detail { padding: 16px 20px; min-width: 0; }
 .contract__issues { margin: 0 0 12px; padding: 8px 12px 8px 28px; border-radius: var(--g2-border-radius-base); background: var(--g2-fill-light); font-size: var(--g2-font-size-sm); }

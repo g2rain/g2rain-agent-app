@@ -68,7 +68,9 @@
           <el-table-column :label="$t('AGENT_TRACE_TOOL', '工具')" min-width="180">
             <template #default="{ row }"><code>{{ row.toolName }}</code></template>
           </el-table-column>
-          <el-table-column :label="$t('AGENT_TRACE_BLOCKED_BY', '拦截器')" prop="blockedBy" min-width="140" show-overflow-tooltip />
+          <el-table-column :label="$t('AGENT_TRACE_BLOCKED_BY', '拦截器')" min-width="140" show-overflow-tooltip>
+            <template #default="{ row }">{{ toolStageLabel(row.blockedBy) }}</template>
+          </el-table-column>
           <el-table-column :label="$t('AGENT_TRACE_REASON_CODE', '原因编码')" min-width="140" show-overflow-tooltip>
             <template #default="{ row }">{{ row.reasonCode || row.errorCode }}</template>
           </el-table-column>
@@ -101,6 +103,7 @@
       <el-tab-pane v-if="messages.length > 0" :label="$t('AGENT_TRACE_TAB_MESSAGES', '消息')" name="messages">
         <div v-for="message in messages" :key="message.messageId" class="node-detail__message">
           <MarkdownViewer :content="message.content" :locale="locale" />
+          <ReplyTables :attachments="message.attachments" />
         </div>
       </el-tab-pane>
     </el-tabs>
@@ -111,7 +114,8 @@
 import { computed, defineAsyncComponent } from 'vue';
 import { t } from '@platform/i18n';
 import { JsonViewer, StatusDot } from '@/components';
-import { EMPTY, SideEffect, describeStatus, elapsed, formatClock, formatDuration } from '@runtime/console';
+import { EMPTY, SideEffect, describeStatus, elapsed, formatClock, formatDuration, toolStageLabel } from '@runtime/console';
+import ReplyTables from '@/views/conversation_detail/components/ReplyTables.vue';
 import ActionTimeline from './ActionTimeline.vue';
 import { buildTimeline, isReused, parseNodeState } from '../trace';
 import type { ChatMessageVo, TaskGraphEdgeVo, TaskGraphNodeVo, ToolBlockRecordVo, ToolCallRecordVo } from '../type';

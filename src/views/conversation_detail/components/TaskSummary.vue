@@ -79,7 +79,7 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ retry: [] }>();
 
-const failed = computed(() => props.task.status === TaskStatus.FAILED || props.task.status === TaskStatus.CANCELED);
+const failed = computed(() => props.task.status === TaskStatus.FAILED || props.task.status === TaskStatus.CANCELLED);
 
 const entities = computed(() => {
   const record = parseJson<{ entities?: Record<string, { displayName?: string }> }>(props.task.taskRecord, {});

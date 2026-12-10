@@ -7,8 +7,11 @@
     @close="emit('close')"
   >
     <div v-if="mode === 'detail'" class="tool-drawer__head">
-      <span class="tool-drawer__method" :class="`is-${(form.method || '').toLowerCase()}`">{{ form.method }}</span>
-      <code class="tool-drawer__path">{{ form.path }}</code>
+      <template v-if="isOpenApi">
+        <span class="tool-drawer__method" :class="`is-${(form.method || '').toLowerCase()}`">{{ form.method }}</span>
+        <code class="tool-drawer__path">{{ form.path }}</code>
+      </template>
+      <el-tag v-else size="small" effect="plain">MCP</el-tag>
       <span class="tool-drawer__headline">{{ form.title }}</span>
     </div>
 
@@ -24,10 +27,13 @@
         <el-form-item :label="$t('G2_FIELD_SERVICE_NAME', '服务名称')">
           <el-input :model-value="form.serviceName" disabled />
         </el-form-item>
-        <el-form-item :label="$t('AGENT_FIELD_HTTP_METHOD', 'HTTP方法')">
+        <el-form-item v-if="!isOpenApi" :label="$t('AGENT_FIELD_ORIGIN_NAME', '原名')">
+          <el-input :model-value="form.originName" disabled />
+        </el-form-item>
+        <el-form-item v-if="isOpenApi" :label="$t('AGENT_FIELD_HTTP_METHOD', 'HTTP方法')">
           <el-input :model-value="form.method" disabled />
         </el-form-item>
-        <el-form-item class="tool-drawer__full" :label="$t('AGENT_FIELD_HTTP_PATH', 'HTTP路径')">
+        <el-form-item v-if="isOpenApi" class="tool-drawer__full" :label="$t('AGENT_FIELD_HTTP_PATH', 'HTTP路径')">
           <el-input :model-value="form.path" disabled />
         </el-form-item>
         <el-form-item class="tool-drawer__full" :label="$t('G2_FIELD_DESCRIPTION', '说明')" prop="description">
@@ -50,10 +56,14 @@
         <JsonViewer v-else-if="form.inputSchema" :value="form.inputSchema" :collapsed-depth="2" />
         <el-empty v-else :image-size="48" :description="$t('AGENT_EMPTY_INPUT_SCHEMA', '没有 inputSchema')" />
       </el-tab-pane>
-      <el-tab-pane label="OpenAPI" name="openapi">
+      <el-tab-pane v-if="isOpenApi" label="OpenAPI" name="openapi">
         <JsonEditor v-if="mode !== 'detail'" v-model="form.openapiDocument" height="320px" />
         <JsonViewer v-else-if="form.openapiDocument" :value="form.openapiDocument" :collapsed-depth="2" />
         <el-empty v-else :image-size="48" :description="$t('AGENT_EMPTY_OPENAPI', '没有 OpenAPI')" />
+      </el-tab-pane>
+      <el-tab-pane v-if="!isOpenApi" label="annotations" name="annotations">
+        <JsonViewer v-if="form.annotations" :value="form.annotations" :collapsed-depth="2" />
+        <el-empty v-else :image-size="48" :description="$t('AGENT_EMPTY_ANNOTATIONS', '没有 annotations')" />
       </el-tab-pane>
     </el-tabs>
 
@@ -71,12 +81,12 @@ import { ElMessage } from 'element-plus';
 import { t } from '@platform/i18n';
 import { JsonViewer } from '@/components';
 import { McpToolProfileApi } from '../api';
-import type { McpToolProfile } from '../type';
+import type { McpToolProfile, McpToolProfilePayload, ToolAnnotations } from '../type';
 
 const JsonEditor = defineAsyncComponent(() => import('@/components/json-editor').then((m) => m.JsonEditor));
 
 /**
- * 工具详情 / 编辑：工具由导入生成，名称、服务、方法、路径只读。
+ * 工具详情 / 编辑：工具由导入 / 同步生成；MCP 工具不展示 HTTP 字段与 OpenAPI。
  */
 const props = defineProps<{
   visible: boolean;
@@ -95,18 +105,26 @@ const form = reactive({
   name: '',
   title: '',
   serviceName: '',
+  originName: '',
   method: '',
   path: '',
   description: '',
   inputSchema: '{}',
   openapiDocument: '{}',
+  annotations: '' as string,
 });
 
+const isOpenApi = computed(() => !!form.method);
 const title = computed(() => (props.mode === 'edit' ? `编辑工具 · ${form.name}` : form.title || form.name || '工具详情'));
 
 const rules = computed<FormRules>(() =>
   props.mode === 'edit' ? { title: [{ required: true, message: t('G2_PH_TITLE', '请输入标题'), trigger: 'blur' }] } : {},
 );
+
+function annotationsText(value: ToolAnnotations | null | undefined): string {
+  if (!value) return '';
+  return JSON.stringify(value, null, 2);
+}
 
 watch(
   () => props.visible,
@@ -118,11 +136,13 @@ watch(
     form.name = row?.name ?? '';
     form.title = row?.title ?? '';
     form.serviceName = row?.serviceName ?? '';
+    form.originName = row?.originName ?? '';
     form.method = row?.method ?? '';
     form.path = row?.path ?? '';
     form.description = row?.description ?? '';
     form.inputSchema = row?.inputSchema || '{}';
     form.openapiDocument = row?.openapiDocument || '{}';
+    form.annotations = annotationsText(row?.annotations);
     formRef.value?.clearValidate();
   },
 );
@@ -132,13 +152,16 @@ async function submit(): Promise<void> {
   if (!valid || form.id == null) return;
   saving.value = true;
   try {
-    await McpToolProfileApi.save(props.resourceType, {
+    const payload: McpToolProfilePayload = {
       id: form.id,
       title: form.title,
       description: form.description,
       inputSchema: form.inputSchema,
-      openapiDocument: form.openapiDocument,
-    });
+    };
+    if (isOpenApi.value) {
+      payload.openapiDocument = form.openapiDocument;
+    }
+    await McpToolProfileApi.save(props.resourceType, payload);
     ElMessage.success(t('G2_MSG_UPDATE_OK', '更新成功'));
     emit('done');
     emit('close');

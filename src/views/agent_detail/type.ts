@@ -36,18 +36,7 @@ export interface SkillRevisionVo {
   note: string | null;
   skillManual: string | null;
   skillContract: string | null;
-  toolNames: string | null;
   createTime: string;
-}
-
-/** 技能 ↔ 工具（skill_tool_binding） */
-export interface SkillToolBindingVo {
-  id: number;
-  skillId: number;
-  organId?: number | null;
-  toolName: string;
-  enabledFlag: number;
-  description: string | null;
 }
 
 /** 技能列表的一行 */

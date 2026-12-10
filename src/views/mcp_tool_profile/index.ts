@@ -4,4 +4,5 @@
 export { default as ServiceTools } from './components/ServiceTools.vue';
 export { default as ToolPicker } from './components/ToolPicker.vue';
 export { McpToolProfileApi } from './api';
-export type { McpToolMetaVo, McpToolOptionVo } from './type';
+export { isWriteOption } from './tool';
+export type { McpToolMetaVo, McpToolOptionVo, ToolAnnotations } from './type';

@@ -58,3 +58,19 @@ export interface ChatProgressVo {
 
 /** 选中轮次的执行过程；error 表示加载失败 */
 export type ProgressDetail = ChatProgressVo[] | 'error';
+
+/** 回复附件。TABLE 的 content 为 {@link TableAttachmentContent} 的 JSON */
+export type ReplyAttachmentType = 'REPORT' | 'TABLE';
+
+/** 表格附件正文。rows 可能只是前若干行，total 为真实行数 */
+export interface TableAttachmentContent {
+  columns: string[];
+  rows: unknown[][];
+  total: number;
+}
+
+export interface ReplyAttachment {
+  type: ReplyAttachmentType;
+  title: string;
+  content: string;
+}

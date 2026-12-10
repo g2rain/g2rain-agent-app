@@ -1,9 +1,9 @@
 /**
- * 契约校验：装载校验规则（CONTRACT_SPEC 第 16 节）与枚举取值（第 18 节），
- * 外加「已绑定未配置 / 已配置未绑定」两条提示。返回带 JSON 路径的问题，供结构视图与源码视图定位。
+ * 契约校验：装载校验规则（CONTRACT_SPEC 第 16 节）与枚举取值（第 18 节）。
+ * 返回带 JSON 路径的问题，供结构视图与源码视图定位。
  *
  * @example
- * lintContract(text, ['get_article_list']); // [{ path: ['tools', 'post_article_save'], severity: 'error', ... }]
+ * lintContract(text); // [{ path: ['tools', 'post_article_save'], severity: 'warning', ... }]
  */
 import { t } from '@platform/i18n';
 import { locateJsonPath } from '@shared/json-path.util';
@@ -43,7 +43,7 @@ function lintTools(contract: SkillContract, issues: ContractIssue[]): void {
     if (!name.trim()) issues.push({ path: base, severity: 'error', message: msg('AGENT_LINT_TOOL_KEY', '工具名不能为空') });
     checkEnum(issues, [...base, 'sideEffect'], tool.sideEffect, CONTRACT_ENUMS.sideEffect);
     if (isWriteTool(tool) && !tool.success) {
-      issues.push({ path: base, severity: 'error', message: msg('AGENT_LINT_WRITE_SUCCESS', '写工具必须配置 success') });
+      issues.push({ path: base, severity: 'warning', message: msg('AGENT_LINT_WRITE_SUCCESS', '写工具建议配置 success') });
     }
     if (tool.confirm === true && !isWriteTool(tool)) {
       issues.push({ path: [...base, 'confirm'], severity: 'error', message: msg('AGENT_LINT_CONFIRM', 'confirm 只能用于写工具') });
@@ -90,7 +90,7 @@ function isStringMap(value: unknown): boolean {
   );
 }
 
-/** source 字段检查：type 必填且合法；契约来源不得带本体字段；本体来源检查本体字段，并提示契约自带 tools 不会生效 */
+/** source 字段检查：type 必填且合法；契约来源不得带本体字段；本体来源检查本体字段 */
 function lintSource(contract: SkillContract, issues: ContractIssue[]): void {
   const source = contract.source;
   if (!source || typeof source.type !== 'string' || !source.type.trim()) {
@@ -124,14 +124,6 @@ function lintSource(contract: SkillContract, issues: ContractIssue[]): void {
       message: msg('AGENT_LINT_SOURCE_USAGES', 'source.usages 必须是 工具名 → 用法编码 的映射'),
     });
   }
-  const tools = contract.tools;
-  if (tools !== undefined && Object.keys(tools).length > 0) {
-    issues.push({
-      path: ['tools'],
-      severity: 'warning',
-      message: msg('AGENT_LINT_SOURCE_TOOLS', '已声明 source，契约中的 tools 不会生效'),
-    });
-  }
 }
 
 function lintRoot(contract: SkillContract, issues: ContractIssue[], ontologyMode: boolean): void {
@@ -156,23 +148,8 @@ function lintRoot(contract: SkillContract, issues: ContractIssue[], ontologyMode
   }
 }
 
-function lintBindings(contract: SkillContract, toolNames: readonly string[], issues: ContractIssue[]): void {
-  const configured = new Set(Object.keys(contract.tools ?? {}));
-  for (const name of toolNames) {
-    if (!configured.has(name)) {
-      issues.push({ path: ['tools'], severity: 'warning', message: msg('AGENT_LINT_UNCONFIGURED', '已绑定但未配置契约：{name}', { name }) });
-    }
-  }
-  const bound = new Set(toolNames);
-  for (const name of configured) {
-    if (!bound.has(name)) {
-      issues.push({ path: ['tools', name], severity: 'warning', message: msg('AGENT_LINT_UNBOUND', '契约中的工具未绑定：{name}', { name }) });
-    }
-  }
-}
-
-/** 校验契约文本；toolNames 为技能已绑定的业务工具 */
-export function lintContract(text: string, toolNames: readonly string[]): ContractIssue[] {
+/** 校验契约文本 */
+export function lintContract(text: string): ContractIssue[] {
   const parsed = parseContract(text);
   if (!parsed.ok) {
     return [{ path: [], severity: 'error', message: msg('AGENT_LINT_INVALID', '契约不是合法的 JSON 对象') }];
@@ -183,7 +160,6 @@ export function lintContract(text: string, toolNames: readonly string[]): Contra
   lintRoot(parsed.contract, issues, ontologyMode);
   if (!ontologyMode) {
     lintTools(parsed.contract, issues);
-    lintBindings(parsed.contract, toolNames, issues);
   }
   return issues;
 }

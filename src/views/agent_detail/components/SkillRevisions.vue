@@ -70,6 +70,7 @@ import { ElMessage, ElMessageBox } from 'element-plus';
 import { t } from '@platform/i18n';
 import { EMPTY } from '@runtime/console';
 import { AgentDetailApi } from '../api';
+import { contractToolNames } from '../contract';
 import type { SkillRevisionVo } from '../type';
 
 const props = defineProps<{ skillId: number; locale: string }>();
@@ -84,15 +85,7 @@ const total = ref(0);
 const snapshotOpen = ref(false);
 const selected = ref<SkillRevisionVo | null>(null);
 const contract = ref('');
-const toolNames = computed(() => {
-  if (!selected.value?.toolNames) return [];
-  try {
-    const value: unknown = JSON.parse(selected.value.toolNames);
-    return Array.isArray(value) ? value.filter((name): name is string => typeof name === 'string') : [];
-  } catch {
-    return [];
-  }
-});
+const toolNames = computed(() => contractToolNames(selected.value?.skillContract));
 
 watch(() => props.skillId, () => {
   pageNum.value = 1;

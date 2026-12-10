@@ -47,7 +47,10 @@
       <el-tab-pane :label="`${$t('AGENT_TRACE_TAB_MESSAGES', '消息')} ${bundle.messages.length}`" name="messages">
         <div v-for="message in bundle.messages" :key="message.messageId" class="task-detail__message">
           <span class="task-detail__role">{{ message.role === MessageRole.USER ? '👤' : '🤖' }}</span>
-          <MarkdownViewer :content="message.content" :locale="locale" />
+          <div>
+            <MarkdownViewer :content="message.content" :locale="locale" />
+            <ReplyTables :attachments="message.attachments" />
+          </div>
         </div>
       </el-tab-pane>
     </el-tabs>
@@ -68,6 +71,7 @@ import {
   formatDuration,
   parseJson,
 } from '@runtime/console';
+import ReplyTables from '@/views/conversation_detail/components/ReplyTables.vue';
 import type { TraceBundle } from '../type';
 
 const MarkdownViewer = defineAsyncComponent(() => import('@/components/markdown').then((m) => m.MarkdownViewer));

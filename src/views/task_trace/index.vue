@@ -128,7 +128,7 @@ const terminal = computed(() => !!bundle.value && TERMINAL_TASK_STATUSES.has(bun
 const showFinalAlert = computed(
   () =>
     !!bundle.value?.task.finalMessage &&
-    (bundle.value.task.status === TaskStatus.FAILED || bundle.value.task.status === TaskStatus.CANCELED),
+    (bundle.value.task.status === TaskStatus.FAILED || bundle.value.task.status === TaskStatus.CANCELLED),
 );
 
 const selectedNode = computed(() => bundle.value?.nodes.find((n) => n.nodeId === selectedId.value) ?? null);

@@ -3,6 +3,7 @@
  * 结构与取值以 g2rain-agent-runtime/docs/CONTRACT_SPEC.md 为准。
  */
 import { SideEffect } from '@runtime/console';
+import { isWriteOption, type McpToolMetaVo } from '@/views/mcp_tool_profile';
 
 /** 参数契约（tools.<name>.args.<path>） */
 export interface ArgContract {
@@ -54,7 +55,7 @@ export const SOURCE_TYPE = { CONTRACT: 'CONTRACT', ONTOLOGY: 'ONTOLOGY' } as con
 
 /**
  * 动作语义来源，`type` 必填。
- * `type` 为 ONTOLOGY 时 `tools` 由本体提供，契约自带的 `tools` 不生效。
+ * `type` 为 ONTOLOGY 时动作语义由本体提供；`tools` 的键仍是工具清单。
  */
 export interface ContractSource {
   /** 来源类型，见 {@link SOURCE_TYPE} */
@@ -122,6 +123,12 @@ export function isWriteTool(tool: ToolContract | undefined): boolean {
   return tool?.sideEffect === SideEffect.WRITE;
 }
 
+/** 契约 tools 的键；无法解析时返回空数组 */
+export function contractToolNames(text: string | null | undefined): string[] {
+  const parsed = parseContract(text);
+  return parsed.ok ? Object.keys(parsed.contract.tools ?? {}) : [];
+}
+
 /** 契约的执行模式，未配置时为 runtime 默认值 REACT */
 export function contractMode(text: string | null | undefined): string | undefined {
   const parsed = parseContract(text);
@@ -135,10 +142,10 @@ interface InputSchema {
 }
 
 /**
- * 按工具的 inputSchema 生成契约骨架：GET 视为只读，其余视为写；参数默认来自用户与模型。
- * 生成后由契约作者补充来源、缺值处理与抽取规则。
+ * 按工具元数据生成契约骨架：sideEffect 按 isWriteOption；
+ * 仅 OpenAPI 工具（有 method）预填 success / error，MCP 工具不预填。
  */
-export function toolSkeleton(tool: { title: string; method: string; inputSchema: string | null }): ToolContract {
+export function toolSkeleton(tool: McpToolMetaVo): ToolContract {
   let schema: InputSchema = {};
   try {
     schema = JSON.parse(tool.inputSchema ?? '{}') as InputSchema;
@@ -156,13 +163,16 @@ export function toolSkeleton(tool: { title: string; method: string; inputSchema:
       ...(prop.description ? { label: prop.description } : {}),
     };
   }
-  return {
+  const skeleton: ToolContract = {
     label: tool.title,
-    sideEffect: tool.method.toUpperCase() === 'GET' ? SideEffect.NONE : SideEffect.WRITE,
+    sideEffect: isWriteOption(tool) ? SideEffect.WRITE : SideEffect.NONE,
     args,
-    success: { path: 'status', op: 'EQ', value: 200 },
-    error: { code: 'errorCode', message: 'errorMessage' },
   };
+  if (tool.method) {
+    skeleton.success = { path: 'status', op: 'EQ', value: 200 };
+    skeleton.error = { code: 'errorCode', message: 'errorMessage' };
+  }
+  return skeleton;
 }
 
 /** 序列化契约，统一两个空格缩进 */

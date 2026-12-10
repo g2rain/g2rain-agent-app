@@ -34,7 +34,7 @@
               :model-value="excluded.includes(tool.name) || selected.has(tool.name)"
               :disabled="excluded.includes(tool.name)"
             />
-            <span class="tool-picker__method" :class="`is-${tool.method.toLowerCase()}`">{{ tool.method }}</span>
+            <span class="tool-picker__method" :class="methodClass(tool)">{{ methodBadge(tool) }}</span>
             <code class="tool-picker__name">{{ tool.name }}</code>
             <span class="tool-picker__title">{{ tool.title }}</span>
           </div>
@@ -66,7 +66,17 @@
 import { computed, ref, watch } from 'vue';
 import { ResourceType } from '@runtime/console';
 import { McpToolProfileApi } from '../api';
+import { isWriteOption } from '../tool';
 import type { McpToolOptionVo } from '../type';
+
+function methodBadge(tool: McpToolOptionVo): string {
+  return tool.method || 'MCP';
+}
+
+function methodClass(tool: McpToolOptionVo): string {
+  if (tool.method) return `is-${tool.method.toLowerCase()}`;
+  return isWriteOption(tool) ? 'is-write' : 'is-read';
+}
 
 /**
  * 按类型 Tab + 分页选工具；勾选跨 Tab 累加。平台技能可隐藏租户 Tab。
@@ -226,8 +236,11 @@ watch(
 .tool-picker__item.is-disabled { opacity: 0.5; cursor: default; }
 .tool-picker__check { pointer-events: none; }
 .tool-picker__method { font-size: 11px; font-weight: 600; text-align: center; border-radius: 3px; padding: 1px 0; }
-.tool-picker__method.is-get { color: var(--g2-color-primary); background: color-mix(in srgb, var(--g2-color-primary) 10%, transparent); }
-.tool-picker__method.is-post, .tool-picker__method.is-put { color: var(--g2-color-success); background: color-mix(in srgb, var(--g2-color-success) 10%, transparent); }
+.tool-picker__method.is-get,
+.tool-picker__method.is-read { color: var(--g2-color-primary); background: color-mix(in srgb, var(--g2-color-primary) 10%, transparent); }
+.tool-picker__method.is-post,
+.tool-picker__method.is-put,
+.tool-picker__method.is-write { color: var(--g2-color-success); background: color-mix(in srgb, var(--g2-color-success) 10%, transparent); }
 .tool-picker__method.is-delete { color: var(--g2-color-danger); background: color-mix(in srgb, var(--g2-color-danger) 10%, transparent); }
 .tool-picker__name { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
 .tool-picker__title { color: var(--g2-text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

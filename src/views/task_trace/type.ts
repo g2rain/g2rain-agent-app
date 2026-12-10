@@ -1,6 +1,7 @@
 /**
  * 执行追踪的读取模型。JSON 列（state、request、response 等）保持字符串，由 trace.ts 统一解析。
  */
+import type { ReplyAttachment } from '@/views/conversation_detail/type';
 
 /** 任务实例（task_instance） */
 export interface TaskInstanceVo {
@@ -151,6 +152,8 @@ export interface ChatMessageVo {
   traceId: string | null;
   /** 本轮耗时；仅最终回复 */
   elapsedMs: number | null;
+  /** 回复附件；TABLE 的 content 为表格 JSON */
+  attachments?: ReplyAttachment[] | null;
 }
 
 /** 一次任务追踪所需的全部原始数据 */

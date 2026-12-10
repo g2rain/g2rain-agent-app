@@ -18,7 +18,7 @@
           </el-button>
         </div>
         <div v-if="step.block" class="timeline__block">
-          {{ step.block.blockedBy }} · {{ step.block.reasonCode || step.block.errorCode }}
+          {{ toolStageLabel(step.block.blockedBy) }} · {{ step.block.reasonCode || step.block.errorCode }}
         </div>
         <div v-if="step.summary" class="timeline__summary">{{ step.summary }}</div>
         <div v-if="step.detail" class="timeline__detail">{{ step.detail }}</div>
@@ -29,7 +29,7 @@
 
 <script setup lang="ts">
 import { t } from '@platform/i18n';
-import { isBuiltinAction } from '@runtime/console';
+import { isBuiltinAction, toolStageLabel } from '@runtime/console';
 import type { TimelineStep } from '../trace';
 import type { ToolBlockRecordVo, ToolCallRecordVo } from '../type';
 

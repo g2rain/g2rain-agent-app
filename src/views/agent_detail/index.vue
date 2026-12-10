@@ -67,7 +67,7 @@
     />
 
     <el-dialog v-model="removal.open" :title="$t('G2_BTN_DELETE', '删除')" width="420px">
-      <p>{{ $t('AGENT_SKILL_DELETE_CONFIRM', { name: removal.name }, '删除技能「{name}」？将同时删除其工具绑定。') }}</p>
+      <p>{{ $t('AGENT_SKILL_DELETE_CONFIRM', { name: removal.name }, '删除技能「{name}」？') }}</p>
       <template #footer>
         <el-button @click="removal.open = false">{{ $t('G2_BTN_CANCEL', '取消') }}</el-button>
         <el-button type="danger" @click="confirmRemove">{{ $t('G2_BTN_DELETE', '删除') }}</el-button>
@@ -90,13 +90,12 @@ import ProfileSection from './components/ProfileSection.vue';
 import SkillList from './components/SkillList.vue';
 import SkillDrawer from './components/SkillDrawer.vue';
 import { AgentDetailApi } from './api';
-import { contractMode } from './contract';
+import { contractMode, contractToolNames } from './contract';
 import { agentDetailRoute, agentListPath, type AgentDetailTab } from './index';
 import type { AgentProfile, AgentProfilePayload } from '@/views/agent_profile';
 import type {
   SkillProfileVo,
   SkillRow,
-  SkillToolBindingVo,
 } from './type';
 
 const TABS: AgentDetailTab[] = ['profile', 'skill'];
@@ -136,7 +135,6 @@ const saving = ref(false);
 const failure = ref('');
 
 const skills = ref<SkillProfileVo[]>([]);
-const skillTools = ref<SkillToolBindingVo[]>([]);
 
 const drawer = reactive<{ open: boolean; skillId: number | null; tab: string }>({ open: false, skillId: null, tab: 'basic' });
 const removal = reactive({ open: false, name: '', skill: null as SkillProfileVo | null });
@@ -148,7 +146,7 @@ const skillRows = computed<SkillRow[]>(() =>
   skills.value.map((skill) => ({
     skill,
     mode: contractMode(skill.skillContract),
-    toolCount: skillTools.value.filter((b) => b.skillId === skill.id).length,
+    toolCount: contractToolNames(skill.skillContract).length,
   })),
 );
 
@@ -163,13 +161,9 @@ function goBack(): void {
 
 async function loadSkills(): Promise<void> {
   if (!agentId.value) return;
-  const [list, tools] = await Promise.all([
-    AgentDetailApi.agentSkills(agentId.value),
-    AgentDetailApi.skillToolsAll(),
-  ]);
+  const list = await AgentDetailApi.agentSkills(agentId.value);
   // 拷贝行数据，避免 mock Object.assign 与 StatusSwitch 抢同一引用导致「成功了但开关不跳」
   skills.value = list.map((row) => ({ ...row }));
-  skillTools.value = tools.map((row) => ({ ...row }));
 }
 
 async function load(): Promise<void> {

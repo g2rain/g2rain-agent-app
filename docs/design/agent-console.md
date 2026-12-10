@@ -39,7 +39,7 @@ agent-app 是智能体的**配置台 + 观测台**：
 
 设计原则：
 
-- **按业务对象组织页面，不按表组织。** 绑定表（`agent_skill_binding`、`skill_tool_binding`）、运行明细表（`task_graph_node/edge`、`tool_call_record` 等）不单独出菜单，作为主对象详情里的 Tab 或抽屉出现。
+- **按业务对象组织页面，不按表组织。** 绑定表（`agent_skill_binding`）、运行明细表（`task_graph_node/edge`、`tool_call_record` 等）不单独出菜单，作为主对象详情里的 Tab 或抽屉出现。
 - **公共资源只读，私有资源可写。** 运营方维护公共资源（模型目录中的广场模型、平台工具、PLATFORM 智能体）；租户引用公共资源，维护自己的私有资源。
 - **智能体菜单按供给来源平级拆分。** 一级「智能体管理」下：「自建智能体」（`CUSTOM`，`/agent_profile/custom`）与「平台智能体」（`PLATFORM`，`/agent_profile/platform`，IAM 授运营方）。详情工作台叫「智能体配置」，不要当菜单名。复制/安装副本归「智能体模板」，不挂在平台智能体上。
 - **菜单顺序即配置习惯。** 侧栏与 IAM 挂载顺序固定为：模型 → 工具（先接入、再工具）→ 智能体 → 会话；只使用模型可停在模型配置。细则见[需求第 5.1 节](../requirements/20261014-agent-console.md#51-配置习惯与菜单顺序)。
@@ -94,16 +94,15 @@ model_service_catalog（共享，无 organ_id）            model_service_profil
 | 运营方外部系统 OpenAPI 导入 | EXTENSION | 运营方 | 全部租户 | `OpenApiDocumentConverter` + 导入预览/确认 |
 | 租户私有配置 | CUSTOMER | 租户 | 本租户 | CRUD + 同上导入链路 |
 
-工具命名遵循 `EndpointStrategy`：`{method}_{self|serviceCode}_{contextPath}_{path}`，例如 `get_self_basis_users_id`、`post_crm_orders`。`skill_tool_binding.tool_name` 与 `skill_contract.tools` 的 key 都用这个名字。
+工具命名遵循 `EndpointStrategy`：`{method}_{self|serviceCode}_{contextPath}_{path}`，例如 `get_self_basis_users_id`、`post_crm_orders`。技能的工具清单即 `skill_contract.tools` 的键。
 
 ### 2.3 agent-studio
 
 | 表 | 关键字段 | 说明 |
 |---|---|---|
 | `agent_profile` 智能体 | `agent_code`、`agent_name`、`resource_type[PLATFORM, CUSTOM]`、`identity_desc`、`mission_desc`、`boundary_desc`、`style_desc`、`principle_desc`、`status` | 五段画像都是 2000–4000 字长文本 |
-| `skill_profile` 技能 | `skill_key`、`skill_name`、`resource_type`、`semantic_desc`、`skill_manual(MEDIUMTEXT, Markdown)`、`skill_contract(JSON)`、`status` | manual 注入 LLM，contract 是 runtime 的确定性约束 |
+| `skill_profile` 技能 | `skill_key`、`skill_name`、`resource_type`、`semantic_desc`、`skill_manual(MEDIUMTEXT, Markdown)`、`skill_contract(JSON)`、`status` | manual 注入 LLM，contract 是 runtime 的确定性约束；工具清单即契约 `tools` 的键 |
 | `agent_skill_binding` | `agent_id`、`skill_id`、`enabled_flag` | 智能体 ↔ 技能 |
-| `skill_tool_binding` | `skill_id`、`tool_name`、`enabled_flag` | 技能 ↔ 工具（即 `toolNames`） |
 
 额外接口（都已按「PLATFORM 不隔离 + CUSTOM 本租户」合并）：
 
@@ -115,7 +114,7 @@ model_service_catalog（共享，无 organ_id）            model_service_profil
 | `GET /agent_profile/{agentId}/skill_digest` | 智能体技能摘要 |
 | `GET /agent_profile/{agentId}/capability_bundle` | runtime 实际加载的能力包（技能 + 契约 + 工具），用于「能力预览」 |
 
-只有 `status=ACTIVE` 的技能、`enabled_flag=1` 的绑定会被 runtime 加载。契约规则见 `g2rain-agent-runtime/docs/CONTRACT_SPEC.md`，编写方法见 `SKILL_GUIDE.md`。
+只有 `status=ACTIVE` 的技能会被 runtime 加载；技能可调用的工具以契约 `tools` 的键为准。契约规则见 `g2rain-agent-runtime/docs/CONTRACT_SPEC.md`，编写方法见 `SKILL_GUIDE.md`。
 
 ### 2.4 agent-runtime
 
@@ -136,7 +135,7 @@ chat_conversation  (conversation_id)                 ← 观测入口
 
 | 字段 | 取值 |
 |---|---|
-| `task_instance.status` | RUNNING、SUSPENDED、SUCCEEDED、FAILED、CANCELED |
+| `task_instance.status` | RUNNING、SUSPENDED、SUCCEEDED、FAILED、CANCELLED |
 | `task_graph_node.status` | PENDING、READY、RUNNING、WAITING_DELEGATE、SUSPENDED、DONE、FAILED、SKIPPED、CANCELLED、TIMEOUT |
 | `tool_call_record.call_status` | STARTED、SUCCESS、FAILED、TIMEOUT、CANCELLED、UNKNOWN、UNKNOWN_PRE_CALL |
 | `tool_call_record.failure_kind` | NONE、PARAMETER_FAILURE、AUTH_FAILURE、TIMEOUT、RATE_LIMIT、BUSINESS_FAILURE、TRANSPORT_FAILURE、UNKNOWN |
@@ -229,7 +228,7 @@ chat_conversation  (conversation_id)                 ← 观测入口
 | 等待用户 | 橙 | SUSPENDED、PENDING（检查点） |
 | 成功 | 绿 | SUCCEEDED、DONE、SUCCESS、ACTIVE |
 | 失败 | 红 | FAILED、TIMEOUT、UNKNOWN |
-| 中止 / 停用 | 灰 | CANCELED、CANCELLED、SKIPPED、INACTIVE |
+| 中止 / 停用 | 灰 | CANCELLED、SKIPPED、INACTIVE |
 
 **来源**用描边小徽标（映射由 `runtime/console` 的 `resourceBadge` 提供），只说明「是谁的」：广场、平台、内置、扩展（公共，蓝灰）；私有、客户（本机构，主色描边）。
 
@@ -361,7 +360,7 @@ chat_conversation  (conversation_id)                 ← 观测入口
 | `NodeDetail`、`ActionTimeline` | views/task_trace | 下区详情；轨迹合并动作、调用、恢复记录并折叠重复动作 | `node`、`calls`、`resumes` |
 | `TurnList` | views/conversation_detail | 按轮展示对话，挂载任务卡片 | `messages`、`tasks` |
 | `SkillDrawer` | views/agent_detail | 技能配置抽屉：基本信息、操作手册、执行契约、工具 | `skillId`、`agentId`、`readonly` |
-| `ContractPanel`、`contract-lint.ts` | views/agent_detail | 契约结构视图与校验规则，诊断结果交给 `JsonEditor` | `contract`、`toolNames` |
+| `ContractPanel`、`contract-lint.ts` | views/agent_detail | 契约结构视图与校验规则，诊断结果交给 `JsonEditor` | `contract`、`tools` |
 
 说明：
 
@@ -423,7 +422,7 @@ chat_conversation  (conversation_id)                 ← 观测入口
 | P0 | mcp-registry | `mcp_tool_profile` 分类型 `built_in` / `extension` / `customer` 的 list、page、save（类型写死）；BUILT_IN、EXTENSION 查询不隔离，CUSTOMER 本机构 | 自有/扩展/客户系统工具；ToolPicker |
 | P0 | mcp-registry | `POST /mcp_tool_profile/{id}/status` 启停 | 工具列表 |
 | P0 | mcp-registry | 修 `extension/page` 误写成 CUSTOMER | 扩展系统接入 |
-| P0 | studio | 写 `skill_tool_binding`：PLATFORM 智能体禁止绑定 CUSTOMER 工具 | 技能 ToolPicker 确认 |
+| P0 | studio | PLATFORM 智能体禁止选用 CUSTOMER 工具（写入契约 `tools`） | 技能 ToolPicker 确认 |
 | P0 | agent-app | ToolPicker：3 Tab + 各类型真分页；PLATFORM 仅自有+扩展；勾选跨 Tab 累加；三菜单对接分类型 API | 智能体详情、工具三菜单 |
 | P1 | mcp-registry | `POST .../sync_built_in`：读 basis `resource_api` → 写 BUILT_IN（展开只在 mcp） | 自有系统工具 |
 | P1 | mcp-registry | OpenAPI `preview`（接口清单，非整份展开文档）+ `confirm` 写入 | 扩展/客户系统工具导入 |
