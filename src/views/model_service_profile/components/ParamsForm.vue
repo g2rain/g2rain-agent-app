@@ -1,85 +1,146 @@
 <template>
   <div class="params-form">
-    <template v-if="showSampling">
-      <el-form-item :label="$t('AGENT_MODEL_TEMPERATURE', '采样温度')">
-        <div class="params-form__slider">
-          <el-slider v-model="temperature" :min="0" :max="2" :step="0.05" :disabled="disabled" />
-          <el-input-number
-            v-model="temperature"
-            class="params-form__number"
-            :min="0"
-            :max="2"
-            :step="0.05"
-            :disabled="disabled"
-            controls-position="right"
-          />
-        </div>
+    <div class="params-form__row">
+      <el-form-item :label="$t('AGENT_FIELD_MAX_TOKENS', '最大 Token')" class="params-form__half">
+        <el-input-number
+          v-model="maxTokens"
+          :min="1"
+          :max="1000000"
+          :disabled="disabled"
+          controls-position="right"
+          style="width: 100%"
+        />
       </el-form-item>
-      <el-form-item :label="$t('AGENT_MODEL_TOP_P', 'Top P')">
-        <div class="params-form__slider">
-          <el-slider v-model="topP" :min="0" :max="1" :step="0.05" :disabled="disabled" />
-          <el-input-number
-            v-model="topP"
-            class="params-form__number"
-            :min="0"
-            :max="1"
-            :step="0.05"
-            :disabled="disabled"
-            controls-position="right"
-          />
-        </div>
+      <el-form-item :label="$t('AGENT_FIELD_CONTEXT_WINDOW', '上下文窗口')" class="params-form__half">
+        <el-input-number
+          v-model="contextWindow"
+          :min="1"
+          :max="10000000"
+          :disabled="disabled"
+          controls-position="right"
+          style="width: 100%"
+        />
       </el-form-item>
-      <div class="params-form__row">
-        <el-form-item :label="$t('AGENT_MODEL_MAX_TOKENS', '最大输出')" class="params-form__half">
-          <el-input-number
-            v-model="maxTokens"
-            :min="1"
-            :max="128000"
+    </div>
+    <el-form-item :label="$t('AGENT_FIELD_EXTRA_BODY', '附加参数')">
+      <div class="params-form__extra">
+        <div v-for="(row, index) in extraRows" :key="index" class="params-form__extra-row">
+          <el-input
+            v-model="row.key"
             :disabled="disabled"
-            controls-position="right"
-            style="width: 100%"
+            :placeholder="$t('AGENT_PH_EXTRA_KEY', '参数名')"
           />
-        </el-form-item>
-        <el-form-item :label="$t('AGENT_MODEL_TIMEOUT', '超时（秒）')" class="params-form__half">
-          <el-input-number
-            v-model="timeoutSec"
-            :min="1"
-            :max="600"
+          <el-input
+            v-model="row.value"
             :disabled="disabled"
-            controls-position="right"
-            style="width: 100%"
+            :placeholder="$t('AGENT_PH_EXTRA_VALUE', '参数值（可 JSON）')"
           />
-        </el-form-item>
+          <el-button link type="danger" :disabled="disabled" @click="removeRow(index)">
+            {{ $t('G2_BTN_DELETE', '删除') }}
+          </el-button>
+        </div>
+        <el-button :disabled="disabled" @click="addRow">
+          {{ $t('AGENT_BTN_ADD_EXTRA', '添加参数') }}
+        </el-button>
       </div>
-    </template>
-    <el-form-item v-else :label="$t('AGENT_MODEL_TIMEOUT', '超时（秒）')">
-      <el-input-number v-model="timeoutSec" :min="1" :max="600" :disabled="disabled" controls-position="right" />
     </el-form-item>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue';
-import { ModelType } from '@runtime/console';
+import { nextTick, ref, watch } from 'vue';
+
+export type ExtraBodyRow = { key: string; value: string };
 
 const props = defineProps<{
-  modelType: string;
   disabled?: boolean;
 }>();
 
-const temperature = defineModel<number>('temperature', { default: 0 });
-const topP = defineModel<number>('topP', { default: 1 });
-const maxTokens = defineModel<number>('maxTokens', { default: 4096 });
-const timeoutMs = defineModel<number>('timeoutMs', { default: 120000 });
-
-const showSampling = computed(() => props.modelType === ModelType.LLM || !props.modelType);
-
-const timeoutSec = computed({
-  get: () => Math.round((timeoutMs.value || 0) / 1000) || 1,
-  set: (sec: number) => {
-    timeoutMs.value = Math.max(1, sec) * 1000;
-  },
+const maxTokens = defineModel<number | null | undefined>('maxTokens', { default: undefined });
+const contextWindow = defineModel<number | null | undefined>('contextWindow', { default: undefined });
+const extraBody = defineModel<Record<string, unknown> | null | undefined>('extraBody', {
+  default: undefined,
 });
+
+const extraRows = ref<ExtraBodyRow[]>([{ key: '', value: '' }]);
+let syncingFromModel = false;
+
+function parseExtraValue(raw: string): unknown {
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+  try {
+    return JSON.parse(trimmed) as unknown;
+  } catch {
+    return raw;
+  }
+}
+
+function stringifyExtraValue(value: unknown): string {
+  if (typeof value === 'string') return value;
+  try {
+    return JSON.stringify(value);
+  } catch {
+    return String(value);
+  }
+}
+
+function rowsFromExtraBody(body: Record<string, unknown> | null | undefined): ExtraBodyRow[] {
+  if (!body || !Object.keys(body).length) return [{ key: '', value: '' }];
+  return Object.entries(body).map(([key, value]) => ({
+    key,
+    value: stringifyExtraValue(value),
+  }));
+}
+
+function extraBodyFromRows(rows: ExtraBodyRow[]): Record<string, unknown> | null {
+  const out: Record<string, unknown> = {};
+  for (const row of rows) {
+    const key = row.key.trim();
+    if (!key) continue;
+    out[key] = parseExtraValue(row.value);
+  }
+  return Object.keys(out).length ? out : null;
+}
+
+function rowsEqual(a: ExtraBodyRow[], b: ExtraBodyRow[]): boolean {
+  if (a.length !== b.length) return false;
+  return a.every((row, i) => row.key === b[i].key && row.value === b[i].value);
+}
+
+function addRow() {
+  extraRows.value.push({ key: '', value: '' });
+}
+
+function removeRow(index: number) {
+  extraRows.value.splice(index, 1);
+  if (!extraRows.value.length) extraRows.value.push({ key: '', value: '' });
+}
+
+watch(
+  () => extraBody.value,
+  (body) => {
+    const next = rowsFromExtraBody(body);
+    if (rowsEqual(next, extraRows.value)) return;
+    syncingFromModel = true;
+    extraRows.value = next;
+    void nextTick(() => {
+      syncingFromModel = false;
+    });
+  },
+  { immediate: true, deep: true },
+);
+
+watch(
+  extraRows,
+  (rows) => {
+    if (syncingFromModel || props.disabled) return;
+    const next = extraBodyFromRows(rows);
+    const current = extraBody.value ?? null;
+    if (JSON.stringify(current) === JSON.stringify(next)) return;
+    extraBody.value = next;
+  },
+  { deep: true },
+);
 </script>
 
 <style scoped>
@@ -87,25 +148,6 @@ const timeoutSec = computed({
   width: 100%;
   max-width: 100%;
   box-sizing: border-box;
-}
-
-.params-form__slider {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 110px;
-  gap: 12px;
-  align-items: center;
-  width: 100%;
-  max-width: 100%;
-  box-sizing: border-box;
-}
-
-.params-form__slider :deep(.el-slider) {
-  min-width: 0;
-  width: 100%;
-}
-
-.params-form__number {
-  width: 110px;
 }
 
 .params-form__row {
@@ -118,5 +160,20 @@ const timeoutSec = computed({
   flex: 1;
   min-width: 0;
   margin-right: 0 !important;
+}
+
+.params-form__extra {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+
+.params-form__extra-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto;
+  gap: 8px;
+  align-items: center;
+  width: 100%;
 }
 </style>

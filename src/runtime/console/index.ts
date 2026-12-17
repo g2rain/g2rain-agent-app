@@ -8,3 +8,9 @@ export { describeStatus } from './status';
 export { actionLabel, isBuiltinAction } from './action';
 export { toolStageLabel } from './stage';
 export { EMPTY, shortId, formatDuration, toEpoch, elapsed, formatClock, parseJson, fromNow } from './format';
+export {
+  modelTypeOptions,
+  modelProtocolOptions,
+  modelTypeLabel,
+  modelProtocolLabel,
+} from './model';

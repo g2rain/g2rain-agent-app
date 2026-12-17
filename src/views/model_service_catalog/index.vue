@@ -9,13 +9,37 @@
           <el-input v-model="queryForm.modelName" :placeholder="$t('G2_PH_MODEL_NAME', '请输入模型名称')" clearable style="width: 200px" />
         </el-form-item>
         <el-form-item :label="$t('AGENT_FIELD_MODEL_TYPE', '模型类型')">
-          <DictSelect v-model="queryForm.modelType" usage-code="MODEL_TYPE" :placeholder="$t('AGENT_PH_MODEL_TYPE', '请选择模型类型')" clearable width="200px" />
+          <el-select
+            v-model="queryForm.modelType"
+            :placeholder="$t('AGENT_PH_MODEL_TYPE', '请选择模型类型')"
+            clearable
+            style="width: 200px"
+          >
+            <el-option
+              v-for="item in typeOptions"
+              :key="item.value"
+              :label="item.label"
+              :value="item.value"
+            />
+          </el-select>
         </el-form-item>
         <el-form-item :label="$t('AGENT_FIELD_PROVIDER', '供应商')">
           <el-input v-model="queryForm.provider" :placeholder="$t('AGENT_FIELD_PROVIDER', '供应商')" clearable style="width: 200px" />
         </el-form-item>
         <el-form-item :label="$t('AGENT_FIELD_PROTOCOL', '协议')">
-          <DictSelect v-model="queryForm.protocol" usage-code="MODEL_PROTOCOL" :placeholder="$t('AGENT_PH_PROTOCOL', '请选择协议')" clearable width="200px" />
+          <el-select
+            v-model="queryForm.protocol"
+            :placeholder="$t('AGENT_PH_PROTOCOL', '请选择协议')"
+            clearable
+            style="width: 200px"
+          >
+            <el-option
+              v-for="item in protocolOptions"
+              :key="item.value"
+              :label="item.label"
+              :value="item.value"
+            />
+          </el-select>
         </el-form-item>
         <el-form-item :label="$t('G2_FIELD_STATUS', '状态')">
           <DictSelect v-model="queryForm.status" usage-code="ENABLE_STATUS" :placeholder="$t('G2_PH_STATUS', '请选择状态')" clearable width="200px" />
@@ -43,11 +67,26 @@
       <el-table-column prop="id" :label="$t('G2_FIELD_ID', 'ID')" width="120" />
       <el-table-column prop="modelName" :label="$t('G2_FIELD_MODEL_NAME', '模型名称')" width="180" />
       <el-table-column prop="modelType" :label="$t('AGENT_FIELD_MODEL_TYPE', '模型类型')" width="120">
-        <template #default="{ row }"><DictText :value="row.modelType" usage-code="MODEL_TYPE" /></template>
+        <template #default="{ row }">{{ modelTypeLabel(row.modelType) }}</template>
       </el-table-column>
       <el-table-column prop="provider" :label="$t('AGENT_FIELD_PROVIDER', '供应商')" width="180" />
       <el-table-column prop="protocol" :label="$t('AGENT_FIELD_PROTOCOL', '协议')" width="120">
-        <template #default="{ row }"><DictText :value="row.protocol" usage-code="MODEL_PROTOCOL" /></template>
+        <template #default="{ row }">{{ modelProtocolLabel(row.protocol) }}</template>
+      </el-table-column>
+      <el-table-column prop="contextWindow" :label="$t('AGENT_FIELD_CONTEXT_WINDOW', '上下文窗口')" width="120">
+        <template #default="{ row }">{{ row.contextWindow ?? '-' }}</template>
+      </el-table-column>
+      <el-table-column :label="$t('AGENT_FIELD_CAPABILITIES', '能力')" min-width="220">
+        <template #default="{ row }">
+          <template v-if="row.modelType === ModelType.LLM">
+            <el-tag v-if="row.vision" size="small" effect="plain" class="model_service_catalog-page__cap">{{ $t('AGENT_CAP_VISION', '图片') }}</el-tag>
+            <el-tag v-if="row.video" size="small" effect="plain" class="model_service_catalog-page__cap">{{ $t('AGENT_CAP_VIDEO', '视频') }}</el-tag>
+            <el-tag v-if="row.toolCalling" size="small" effect="plain" class="model_service_catalog-page__cap">{{ $t('AGENT_CAP_TOOL', '函数') }}</el-tag>
+            <el-tag v-if="row.reasoning" size="small" effect="plain" class="model_service_catalog-page__cap">{{ $t('AGENT_CAP_REASONING', '推理') }}</el-tag>
+            <span v-if="!row.vision && !row.video && !row.toolCalling && !row.reasoning">-</span>
+          </template>
+          <span v-else>-</span>
+        </template>
       </el-table-column>
       <el-table-column prop="baseUrl" :label="$t('AGENT_FIELD_ENDPOINT', '服务地址')" min-width="200" />
       <el-table-column prop="status" :label="$t('G2_FIELD_STATUS', '状态')" width="140">
@@ -95,19 +134,42 @@
     </div>
 
     <!-- 新增 / 编辑弹窗 -->
-    <el-dialog v-model="editDialogVisible" :title="isEdit ? $t('AGENT_CATALOG_DLG_EDIT', '编辑模型') : $t('AGENT_CATALOG_DLG_ADD', '新增模型')" width="520px">
+    <el-dialog v-model="editDialogVisible" :title="isEdit ? $t('AGENT_CATALOG_DLG_EDIT', '编辑模型') : $t('AGENT_CATALOG_DLG_ADD', '新增模型')" width="640px">
       <el-form ref="editFormRef" :model="editForm" :rules="editRules" label-width="130px">
         <el-form-item :label="$t('G2_FIELD_MODEL_NAME', '模型名称')" prop="modelName">
           <el-input v-model="editForm.modelName" :placeholder="$t('G2_PH_MODEL_NAME', '请输入模型名称')" />
         </el-form-item>
         <el-form-item :label="$t('AGENT_FIELD_MODEL_TYPE', '模型类型')" prop="modelType">
-          <DictSelect v-model="editForm.modelType" usage-code="MODEL_TYPE" :placeholder="$t('AGENT_PH_MODEL_TYPE', '请选择模型类型')" width="100%" />
+          <el-select
+            v-model="editForm.modelType"
+            :placeholder="$t('AGENT_PH_MODEL_TYPE', '请选择模型类型')"
+            style="width: 100%"
+            @change="onCatalogModelTypeChange"
+          >
+            <el-option
+              v-for="item in typeOptions"
+              :key="item.value"
+              :label="item.label"
+              :value="item.value"
+            />
+          </el-select>
         </el-form-item>
         <el-form-item :label="$t('AGENT_FIELD_PROVIDER', '供应商')" prop="provider">
           <el-input v-model="editForm.provider" :placeholder="$t('AGENT_FIELD_PROVIDER', '供应商')" />
         </el-form-item>
         <el-form-item :label="$t('AGENT_FIELD_PROTOCOL', '协议')" prop="protocol">
-          <DictSelect v-model="editForm.protocol" usage-code="MODEL_PROTOCOL" :placeholder="$t('AGENT_PH_PROTOCOL', '请选择协议')" width="100%" />
+          <el-select
+            v-model="editForm.protocol"
+            :placeholder="$t('AGENT_PH_PROTOCOL', '请选择协议')"
+            style="width: 100%"
+          >
+            <el-option
+              v-for="item in protocolOptions"
+              :key="item.value"
+              :label="item.label"
+              :value="item.value"
+            />
+          </el-select>
         </el-form-item>
         <el-form-item :label="$t('AGENT_FIELD_ENDPOINT', '服务地址')" prop="baseUrl">
           <el-input v-model="editForm.baseUrl" :placeholder="$t('AGENT_PH_ENDPOINT', '请输入模型服务地址')" />
@@ -123,6 +185,20 @@
         <el-form-item :label="$t('G2_FIELD_DESCRIPTION', '说明')" prop="description">
           <el-input v-model="editForm.description" type="textarea" :rows="3" :placeholder="$t('AGENT_PH_DESCRIPTION', '请输入说明')" />
         </el-form-item>
+        <template v-if="editForm.modelType === ModelType.LLM">
+          <CapabilitiesForm
+            v-model:vision="editForm.vision"
+            v-model:video="editForm.video"
+            v-model:tool-calling="editForm.toolCalling"
+            v-model:reasoning="editForm.reasoning"
+            :model-type="editForm.modelType"
+          />
+        </template>
+        <ParamsForm
+          v-model:max-tokens="editForm.maxTokens"
+          v-model:context-window="editForm.contextWindow"
+          v-model:extra-body="editForm.extraBody"
+        />
       </el-form>
       <template #footer>
         <span class="dialog-footer">
@@ -138,14 +214,26 @@
         <el-descriptions-item :label="$t('G2_FIELD_ID', 'ID')">{{ currentRow?.id }}</el-descriptions-item>
         <el-descriptions-item :label="$t('G2_FIELD_MODEL_NAME', '模型名称')">{{ currentRow?.modelName }}</el-descriptions-item>
         <el-descriptions-item :label="$t('AGENT_FIELD_MODEL_TYPE', '模型类型')">
-          <DictText :value="currentRow?.modelType" usage-code="MODEL_TYPE" />
+          {{ modelTypeLabel(currentRow?.modelType) }}
         </el-descriptions-item>
         <el-descriptions-item :label="$t('AGENT_FIELD_PROVIDER', '供应商')">{{ currentRow?.provider }}</el-descriptions-item>
         <el-descriptions-item :label="$t('AGENT_FIELD_PROTOCOL', '协议')">
-          <DictText :value="currentRow?.protocol" usage-code="MODEL_PROTOCOL" />
+          {{ modelProtocolLabel(currentRow?.protocol) }}
         </el-descriptions-item>
         <el-descriptions-item :label="$t('AGENT_FIELD_ENDPOINT', '服务地址')">{{ currentRow?.baseUrl }}</el-descriptions-item>
-        <el-descriptions-item :label="$t('AGENT_FIELD_API_KEY', '访问密钥')">{{ currentRow?.apiKeyConfigured ? '已配置' : '未配置' }}</el-descriptions-item>
+        <el-descriptions-item :label="$t('AGENT_FIELD_API_KEY', '访问密钥')">{{ currentRow?.apiKeyConfigured ? $t('G2_LBL_CONFIGURED', '已配置') : $t('G2_LBL_UNCONFIGURED', '未配置') }}</el-descriptions-item>
+        <el-descriptions-item :label="$t('AGENT_FIELD_MAX_TOKENS', '最大 Token')">{{ currentRow?.maxTokens ?? '-' }}</el-descriptions-item>
+        <el-descriptions-item :label="$t('AGENT_FIELD_CONTEXT_WINDOW', '上下文窗口')">{{ currentRow?.contextWindow ?? '-' }}</el-descriptions-item>
+        <el-descriptions-item :label="$t('AGENT_FIELD_EXTRA_BODY', '附加参数')">
+          <code v-if="currentRow?.extraBody && Object.keys(currentRow.extraBody).length">{{ JSON.stringify(currentRow.extraBody) }}</code>
+          <span v-else>-</span>
+        </el-descriptions-item>
+        <template v-if="currentRow?.modelType === ModelType.LLM">
+          <el-descriptions-item :label="$t('AGENT_FIELD_VISION', '支持图片')">{{ boolLabel(currentRow?.vision) }}</el-descriptions-item>
+          <el-descriptions-item :label="$t('AGENT_FIELD_VIDEO_CAP', '支持视频')">{{ boolLabel(currentRow?.video) }}</el-descriptions-item>
+          <el-descriptions-item :label="$t('AGENT_FIELD_TOOL_CALLING', '支持函数调用')">{{ boolLabel(currentRow?.toolCalling) }}</el-descriptions-item>
+          <el-descriptions-item :label="$t('AGENT_FIELD_REASONING', '推理模型')">{{ boolLabel(currentRow?.reasoning) }}</el-descriptions-item>
+        </template>
         <el-descriptions-item :label="$t('G2_FIELD_STATUS', '状态')">
           <DictText :value="currentRow?.status" usage-code="ENABLE_STATUS" />
         </el-descriptions-item>
@@ -173,7 +261,25 @@ import type { BaseSelectListDto, PageSelectListDto } from '@platform/types/api.t
 
 import { SortableTable, TableColumn, SortManagerButton, QueryForm } from '@g2rain/ui';
 import { DictSelect, DictText, StatusSwitch } from '@g2rain/ui/platform';
+import {
+  ModelType,
+  modelProtocolLabel,
+  modelProtocolOptions,
+  modelTypeLabel,
+  modelTypeOptions,
+} from '@runtime/console';
 import { notifyStatusSwitchSuccess, notifyStatusSwitchError } from '@/components';
+import ParamsForm from '../model_service_profile/components/ParamsForm.vue';
+import CapabilitiesForm from '../model_service_profile/components/CapabilitiesForm.vue';
+
+const typeOptions = modelTypeOptions();
+const protocolOptions = modelProtocolOptions();
+
+const boolLabel = (value?: boolean | null): string => {
+  if (value === true) return t('G2_LBL_YES', '是');
+  if (value === false) return t('G2_LBL_NO', '否');
+  return '-';
+};
 
 // 状态开关回调：放在 script 里，避免模板内直接引用类导致 IDE 类型误报
 const changeStatus = (row: ModelServiceCatalog) =>
@@ -324,6 +430,13 @@ const editForm = reactive({
   apiKey: '',
   apiKeyConfigured: false,
   description: '',
+  vision: undefined as boolean | null | undefined,
+  video: undefined as boolean | null | undefined,
+  toolCalling: undefined as boolean | null | undefined,
+  reasoning: undefined as boolean | null | undefined,
+  maxTokens: undefined as number | null | undefined,
+  contextWindow: undefined as number | null | undefined,
+  extraBody: null as Record<string, unknown> | null | undefined,
 });
 
 const apiKeyPlaceholder = computed(() => {
@@ -333,6 +446,18 @@ const apiKeyPlaceholder = computed(() => {
     : t('AGENT_PH_API_KEY_MISSING', '未配置，请输入访问密钥');
 });
 
+const capabilityRequired = (_rule: unknown, value: unknown, callback: (error?: Error) => void) => {
+  if (editForm.modelType !== ModelType.LLM) {
+    callback();
+    return;
+  }
+  if (value === true || value === false) {
+    callback();
+    return;
+  }
+  callback(new Error(t('AGENT_PH_CAPABILITY', '请选择是或否')));
+};
+
 // 表单校验规则
 const editRules: FormRules = {
   modelName: [{ required: true, message: t('G2_PH_MODEL_NAME', '请输入模型名称'), trigger: 'blur' }],
@@ -340,6 +465,20 @@ const editRules: FormRules = {
   provider: [{ required: true, message: t('AGENT_PH_PROVIDER', '请输入供应商'), trigger: 'blur' }],
   protocol: [{ required: true, message: t('AGENT_PH_PROTOCOL', '请选择协议'), trigger: 'change' }],
   baseUrl: [{ required: true, message: t('AGENT_PH_ENDPOINT', '请输入模型服务地址'), trigger: 'blur' }],
+  vision: [{ validator: capabilityRequired, trigger: 'change' }],
+  video: [{ validator: capabilityRequired, trigger: 'change' }],
+  toolCalling: [{ validator: capabilityRequired, trigger: 'change' }],
+  reasoning: [{ validator: capabilityRequired, trigger: 'change' }],
+};
+
+const onCatalogModelTypeChange = () => {
+  if (editForm.modelType !== ModelType.LLM) {
+    editForm.vision = undefined;
+    editForm.video = undefined;
+    editForm.toolCalling = undefined;
+    editForm.reasoning = undefined;
+    editFormRef.value?.clearValidate(['vision', 'video', 'toolCalling', 'reasoning']);
+  }
 };
 
 // 打开创建弹窗
@@ -349,13 +488,20 @@ const handleCreate = () => {
 
   editForm.id = undefined;
   editForm.modelName = '';
-  editForm.modelType = 'LLM';
+  editForm.modelType = ModelType.LLM;
   editForm.provider = '';
   editForm.protocol = 'OPENAI';
   editForm.baseUrl = '';
   editForm.apiKey = '';
   editForm.apiKeyConfigured = false;
   editForm.description = '';
+  editForm.vision = undefined;
+  editForm.video = undefined;
+  editForm.toolCalling = undefined;
+  editForm.reasoning = undefined;
+  editForm.maxTokens = undefined;
+  editForm.contextWindow = undefined;
+  editForm.extraBody = null;
   editDialogVisible.value = true;
 };
 
@@ -373,6 +519,13 @@ const handleEdit = (row: ModelServiceCatalog) => {
   editForm.apiKey = '';
   editForm.apiKeyConfigured = !!row.apiKeyConfigured;
   editForm.description = row.description ?? '';
+  editForm.vision = row.vision ?? undefined;
+  editForm.video = row.video ?? undefined;
+  editForm.toolCalling = row.toolCalling ?? undefined;
+  editForm.reasoning = row.reasoning ?? undefined;
+  editForm.maxTokens = row.maxTokens ?? undefined;
+  editForm.contextWindow = row.contextWindow ?? undefined;
+  editForm.extraBody = row.extraBody ?? null;
   editDialogVisible.value = true;
 };
 
@@ -389,7 +542,16 @@ const submitEdit = async () => {
     protocol: editForm.protocol,
     baseUrl: editForm.baseUrl,
     description: editForm.description,
+    maxTokens: editForm.maxTokens ?? null,
+    contextWindow: editForm.contextWindow ?? null,
+    extraBody: editForm.extraBody ?? null,
   };
+  if (editForm.modelType === ModelType.LLM) {
+    payload.vision = editForm.vision;
+    payload.video = editForm.video;
+    payload.toolCalling = editForm.toolCalling;
+    payload.reasoning = editForm.reasoning;
+  }
   // 有值才带密钥；编辑留空不修改
   if (editForm.apiKey.trim()) {
     payload.apiKey = editForm.apiKey.trim();
@@ -460,5 +622,9 @@ onMounted(() => {
   display: flex;
   justify-content: flex-end;
   margin-top: 16px;
+}
+
+.model_service_catalog-page__cap {
+  margin: 2px 4px 2px 0;
 }
 </style>

@@ -16,6 +16,13 @@ export interface ModelServiceCatalog extends BaseVo {
   baseUrl: string;
   /** 是否已配置访问密钥（不回传明文） */
   apiKeyConfigured?: boolean;
+  vision?: boolean | null;
+  video?: boolean | null;
+  toolCalling?: boolean | null;
+  reasoning?: boolean | null;
+  contextWindow?: number | null;
+  maxTokens?: number | null;
+  extraBody?: Record<string, unknown> | null;
   status: string;
   description?: string | null;
 }
@@ -32,6 +39,13 @@ export interface ModelServiceCatalogPayload {
   protocol?: string;
   baseUrl?: string;
   apiKey?: string;
+  vision?: boolean | null;
+  video?: boolean | null;
+  toolCalling?: boolean | null;
+  reasoning?: boolean | null;
+  contextWindow?: number | null;
+  maxTokens?: number | null;
+  extraBody?: Record<string, unknown> | null;
   description?: string;
 }
 
@@ -48,4 +62,3 @@ export interface ModelServiceCatalogQuery extends BaseSelectListDto {
   protocol?: string;
   status?: string;
 }
-

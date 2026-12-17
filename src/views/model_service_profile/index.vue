@@ -10,13 +10,19 @@
           <el-input v-model="queryForm.modelName" :placeholder="$t('G2_PH_MODEL_NAME', '请输入模型名称')" clearable style="width: 200px" />
         </el-form-item>
         <el-form-item :label="$t('AGENT_FIELD_MODEL_TYPE', '模型类型')">
-          <DictSelect
+          <el-select
             v-model="queryForm.modelType"
-            usage-code="MODEL_TYPE"
             :placeholder="$t('AGENT_PH_MODEL_TYPE', '请选择模型类型')"
             clearable
-            width="200px"
-          />
+            style="width: 200px"
+          >
+            <el-option
+              v-for="item in typeOptions"
+              :key="item.value"
+              :label="item.label"
+              :value="item.value"
+            />
+          </el-select>
         </el-form-item>
         <el-form-item :label="$t('AGENT_FIELD_RESOURCE', '来源')">
           <DictSelect
@@ -69,8 +75,7 @@
             <el-tag v-if="row.defaultFlag" size="small" type="success" effect="plain">{{ $t('AGENT_FIELD_DEFAULT', '默认') }}</el-tag>
           </div>
           <div class="model_service_profile-page__meta">
-            {{ row.modelName }} · {{ row.provider }} ·
-            <DictText :value="row.protocol" usage-code="MODEL_PROTOCOL" />
+            {{ row.modelName }} · {{ row.provider }} · {{ modelProtocolLabel(row.protocol) }}
           </div>
         </template>
       </el-table-column>
@@ -83,7 +88,22 @@
       </el-table-column>
       <el-table-column prop="modelType" :label="$t('G2_FIELD_TYPE', '类型')" width="120">
         <template #default="{ row }">
-          <DictText :value="row.modelType" usage-code="MODEL_TYPE" />
+          {{ modelTypeLabel(row.modelType) }}
+        </template>
+      </el-table-column>
+      <el-table-column prop="contextWindow" :label="$t('AGENT_FIELD_CONTEXT_WINDOW', '上下文窗口')" width="120">
+        <template #default="{ row }">{{ row.contextWindow ?? '-' }}</template>
+      </el-table-column>
+      <el-table-column :label="$t('AGENT_FIELD_CAPABILITIES', '能力')" min-width="220">
+        <template #default="{ row }">
+          <template v-if="row.modelType === ModelType.LLM">
+            <el-tag v-if="row.vision" size="small" effect="plain" class="model_service_profile-page__cap">{{ $t('AGENT_CAP_VISION', '图片') }}</el-tag>
+            <el-tag v-if="row.video" size="small" effect="plain" class="model_service_profile-page__cap">{{ $t('AGENT_CAP_VIDEO', '视频') }}</el-tag>
+            <el-tag v-if="row.toolCalling" size="small" effect="plain" class="model_service_profile-page__cap">{{ $t('AGENT_CAP_TOOL', '函数') }}</el-tag>
+            <el-tag v-if="row.reasoning" size="small" effect="plain" class="model_service_profile-page__cap">{{ $t('AGENT_CAP_REASONING', '推理') }}</el-tag>
+            <span v-if="!row.vision && !row.video && !row.toolCalling && !row.reasoning">-</span>
+          </template>
+          <span v-else>-</span>
         </template>
       </el-table-column>
       <el-table-column prop="selectable" :label="$t('AGENT_FIELD_SELECTABLE', '对话可选')" width="160">
@@ -144,14 +164,21 @@
         <!-- 步骤一：只选模型 -->
         <template v-if="!isEdit && marketStep === 'pick'">
           <div class="model_service_profile-page__pick-bar">
-            <DictSelect
+            <el-select
               v-model="pickType"
-              usage-code="MODEL_TYPE"
               :placeholder="$t('AGENT_FIELD_MODEL_TYPE', '模型类型')"
               clearable
               class="model_service_profile-page__pick-type"
-              @update:model-value="onPickFilterChange"
-            />
+              @change="onPickFilterChange"
+              @clear="onPickFilterChange"
+            >
+              <el-option
+                v-for="item in typeOptions"
+                :key="item.value"
+                :label="item.label"
+                :value="item.value"
+              />
+            </el-select>
             <el-input
               v-model="pickKeyword"
               clearable
@@ -177,7 +204,7 @@
               <div class="model_service_profile-page__pick-main">
                 <span>{{ item.modelName }}</span>
                 <span class="model_service_profile-page__meta">
-                  {{ item.provider }} · {{ optionLabel(MODEL_TYPE_OPTIONS, item.modelType) }}
+                  {{ item.provider }} · {{ modelTypeLabel(item.modelType) }}
                 </span>
               </div>
               <el-tag
@@ -213,11 +240,11 @@
               <div class="model_service_profile-page__meta">
                 <template v-if="isEdit">
                   {{ optionLabel(RESOURCE_OPTIONS, editRow?.resourceType) }}
-                  · {{ optionLabel(MODEL_TYPE_OPTIONS, editRow?.modelType) }}
+                  · {{ modelTypeLabel(editRow?.modelType) }}
                 </template>
                 <template v-else>
                   {{ selectedMarket?.provider }}
-                  · {{ optionLabel(MODEL_TYPE_OPTIONS, selectedMarket?.modelType) }}
+                  · {{ modelTypeLabel(selectedMarket?.modelType) }}
                 </template>
               </div>
             </div>
@@ -230,16 +257,14 @@
             <el-form-item :label="$t('AGENT_FIELD_DISPLAY_NAME', '展示名称')" required>
               <el-input v-model="profile.displayName" maxlength="64" :placeholder="$t('AGENT_PH_DISPLAY_NAME', '对话中展示的名称')" />
             </el-form-item>
-            <el-form-item v-if="currentModelType === 'LLM'" :label="$t('AGENT_FIELD_SELECTABLE', '对话可选')">
+            <el-form-item v-if="currentModelType === ModelType.LLM" :label="$t('AGENT_FIELD_SELECTABLE', '对话可选')">
               <el-switch v-model="profile.selectable" />
             </el-form-item>
             <h4>{{ $t('AGENT_SECTION_PARAMS', '参数') }}</h4>
             <ParamsForm
-              v-model:temperature="params.temperature"
-              v-model:top-p="params.topP"
               v-model:max-tokens="params.maxTokens"
-              v-model:timeout-ms="params.timeoutMs"
-              :model-type="currentModelType"
+              v-model:context-window="params.contextWindow"
+              v-model:extra-body="params.extraBody"
             />
           </el-form>
         </template>
@@ -288,7 +313,14 @@
           <el-row :gutter="16">
             <el-col :span="12">
               <el-form-item :label="$t('AGENT_FIELD_MODEL_TYPE', '模型类型')" prop="modelType">
-                <DictSelect v-model="custom.modelType" usage-code="MODEL_TYPE" width="100%" />
+                <el-select v-model="custom.modelType" style="width: 100%" @change="onCustomModelTypeChange">
+                  <el-option
+                    v-for="item in typeOptions"
+                    :key="item.value"
+                    :label="item.label"
+                    :value="item.value"
+                  />
+                </el-select>
               </el-form-item>
             </el-col>
             <el-col :span="12">
@@ -297,12 +329,19 @@
               </el-form-item>
             </el-col>
           </el-row>
-          <el-form-item v-if="custom.modelType === 'LLM'" :label="$t('AGENT_FIELD_SELECTABLE', '对话可选')">
+          <el-form-item v-if="custom.modelType === ModelType.LLM" :label="$t('AGENT_FIELD_SELECTABLE', '对话可选')">
             <el-switch v-model="profile.selectable" />
           </el-form-item>
           <h4>{{ $t('AGENT_SECTION_CONN', '连接') }}</h4>
           <el-form-item :label="$t('AGENT_FIELD_PROTOCOL', '协议')" prop="protocol">
-            <DictSelect v-model="custom.protocol" usage-code="MODEL_PROTOCOL" :placeholder="$t('AGENT_PH_PROTOCOL', '请选择协议')" width="100%" />
+            <el-select v-model="custom.protocol" :placeholder="$t('AGENT_PH_PROTOCOL', '请选择协议')" style="width: 100%">
+              <el-option
+                v-for="item in protocolOptions"
+                :key="item.value"
+                :label="item.label"
+                :value="item.value"
+              />
+            </el-select>
           </el-form-item>
           <el-form-item :label="$t('AGENT_FIELD_ENDPOINT', '服务地址')" prop="baseUrl">
             <el-input v-model="custom.baseUrl" :placeholder="$t('AGENT_PH_ENDPOINT', '请输入服务地址')" />
@@ -318,13 +357,21 @@
           <el-form-item :label="$t('G2_FIELD_DESCRIPTION', '说明')" prop="description">
             <el-input v-model="custom.description" type="textarea" :rows="1" :placeholder="$t('AGENT_PH_DESCRIPTION', '请输入说明')" />
           </el-form-item>
+          <template v-if="custom.modelType === ModelType.LLM">
+            <h4>{{ $t('AGENT_SECTION_CAPABILITIES', '能力') }}</h4>
+            <CapabilitiesForm
+              v-model:vision="custom.vision"
+              v-model:video="custom.video"
+              v-model:tool-calling="custom.toolCalling"
+              v-model:reasoning="custom.reasoning"
+              :model-type="custom.modelType"
+            />
+          </template>
           <h4>{{ $t('AGENT_SECTION_PARAMS', '参数') }}</h4>
           <ParamsForm
-            v-model:temperature="params.temperature"
-            v-model:top-p="params.topP"
             v-model:max-tokens="params.maxTokens"
-            v-model:timeout-ms="params.timeoutMs"
-            :model-type="custom.modelType"
+            v-model:context-window="params.contextWindow"
+            v-model:extra-body="params.extraBody"
           />
         </el-form>
       </div>
@@ -346,18 +393,26 @@
           <DictText :value="currentRow?.resourceType" usage-code="MODEL_RESOURCE_TYPE" />
         </el-descriptions-item>
         <el-descriptions-item :label="$t('G2_FIELD_TYPE', '类型')">
-          <DictText :value="currentRow?.modelType" usage-code="MODEL_TYPE" />
+          {{ modelTypeLabel(currentRow?.modelType) }}
         </el-descriptions-item>
         <el-descriptions-item :label="$t('AGENT_FIELD_PROVIDER', '供应商')">{{ currentRow?.provider }}</el-descriptions-item>
         <el-descriptions-item :label="$t('AGENT_FIELD_PROTOCOL', '协议')">
-          <DictText :value="currentRow?.protocol" usage-code="MODEL_PROTOCOL" />
+          {{ modelProtocolLabel(currentRow?.protocol) }}
         </el-descriptions-item>
         <el-descriptions-item :label="$t('AGENT_FIELD_ENDPOINT', '服务地址')">{{ currentRow?.baseUrl }}</el-descriptions-item>
         <el-descriptions-item :label="$t('AGENT_FIELD_API_KEY', '访问密钥')">{{ currentRow?.apiKeyConfigured ? $t('G2_LBL_CONFIGURED', '已配置') : $t('G2_LBL_UNCONFIGURED', '未配置') }}</el-descriptions-item>
-        <el-descriptions-item :label="$t('AGENT_FIELD_TEMPERATURE', '采样温度')">{{ currentRow?.temperature ?? '-' }}</el-descriptions-item>
-        <el-descriptions-item label="Top P">{{ currentRow?.topP ?? '-' }}</el-descriptions-item>
         <el-descriptions-item :label="$t('AGENT_FIELD_MAX_TOKENS', '最大 Token')">{{ currentRow?.maxTokens ?? '-' }}</el-descriptions-item>
-        <el-descriptions-item :label="$t('AGENT_FIELD_TIMEOUT', '超时')">{{ Math.round((currentRow?.timeoutMs || 0) / 1000) }} s</el-descriptions-item>
+        <el-descriptions-item :label="$t('AGENT_FIELD_CONTEXT_WINDOW', '上下文窗口')">{{ currentRow?.contextWindow ?? '-' }}</el-descriptions-item>
+        <el-descriptions-item :label="$t('AGENT_FIELD_EXTRA_BODY', '附加参数')">
+          <code v-if="currentRow?.extraBody && Object.keys(currentRow.extraBody).length">{{ JSON.stringify(currentRow.extraBody) }}</code>
+          <span v-else>-</span>
+        </el-descriptions-item>
+        <template v-if="currentRow?.modelType === ModelType.LLM">
+          <el-descriptions-item :label="$t('AGENT_FIELD_VISION', '支持图片')">{{ boolLabel(currentRow?.vision) }}</el-descriptions-item>
+          <el-descriptions-item :label="$t('AGENT_FIELD_VIDEO_CAP', '支持视频')">{{ boolLabel(currentRow?.video) }}</el-descriptions-item>
+          <el-descriptions-item :label="$t('AGENT_FIELD_TOOL_CALLING', '支持函数调用')">{{ boolLabel(currentRow?.toolCalling) }}</el-descriptions-item>
+          <el-descriptions-item :label="$t('AGENT_FIELD_REASONING', '推理模型')">{{ boolLabel(currentRow?.reasoning) }}</el-descriptions-item>
+        </template>
         <el-descriptions-item :label="$t('G2_FIELD_STATUS', '状态')">
           <DictText :value="currentRow?.status" usage-code="ENABLE_STATUS" />
         </el-descriptions-item>
@@ -378,8 +433,16 @@ import { t } from '@platform/i18n';
 import type { BaseSelectListDto, PageSelectListDto } from '@platform/types/api.type';
 import { SortableTable, TableColumn, SortManagerButton, QueryForm } from '@g2rain/ui';
 import { OrganSelect, DictSelect, DictText, StatusSwitch } from '@g2rain/ui/platform';
+import {
+  ModelType,
+  modelProtocolLabel,
+  modelProtocolOptions,
+  modelTypeLabel,
+  modelTypeOptions,
+} from '@runtime/console';
 import { notifyStatusSwitchSuccess, notifyStatusSwitchError } from '@/components';
 import ParamsForm from './components/ParamsForm.vue';
+import CapabilitiesForm from './components/CapabilitiesForm.vue';
 import { ModelServiceProfileApi } from './api';
 import type {
   MarketCatalogOption,
@@ -390,11 +453,8 @@ import type {
 
 type EnumOption = { value: string; label: string };
 
-const MODEL_TYPE_OPTIONS: EnumOption[] = [
-  { value: 'LLM', label: '大语言模型' },
-  { value: 'VECTOR', label: '向量模型' },
-  { value: 'RERANK', label: '重排序模型' },
-];
+const typeOptions = modelTypeOptions();
+const protocolOptions = modelProtocolOptions();
 
 const RESOURCE_OPTIONS: EnumOption[] = [
   { value: 'MARKET', label: '模型广场' },
@@ -404,6 +464,12 @@ const RESOURCE_OPTIONS: EnumOption[] = [
 const optionLabel = (options: EnumOption[], value?: string | null): string => {
   if (!value) return '';
   return options.find((item) => item.value === value)?.label ?? value;
+};
+
+const boolLabel = (value?: boolean | null): string => {
+  if (value === true) return t('G2_LBL_YES', '是');
+  if (value === false) return t('G2_LBL_NO', '否');
+  return '-';
 };
 
 const queryFormRef = ref<InstanceType<typeof QueryForm> | null>(null);
@@ -455,20 +521,44 @@ const marketDrawerTitle = computed(() => {
     : t('AGENT_PROFILE_DLG_PARAMS', '配置参数');
 });
 
-const params = reactive({ temperature: 0, topP: 1, maxTokens: 4096, timeoutMs: 120000 });
+const params = reactive<{
+  maxTokens: number | null | undefined;
+  contextWindow: number | null | undefined;
+  extraBody: Record<string, unknown> | null | undefined;
+}>({
+  maxTokens: undefined,
+  contextWindow: undefined,
+  extraBody: null,
+});
 /** 广场 / 私有共用的展示字段 */
 const profile = reactive({ displayName: '', selectable: true });
 const custom = reactive({
   catalogId: undefined as number | undefined,
   modelName: '',
-  modelType: 'LLM',
+  modelType: ModelType.LLM as string,
   provider: '',
   protocol: 'OPENAI',
   baseUrl: '',
   apiKey: '',
   apiKeyConfigured: false,
   description: '',
+  vision: undefined as boolean | null | undefined,
+  video: undefined as boolean | null | undefined,
+  toolCalling: undefined as boolean | null | undefined,
+  reasoning: undefined as boolean | null | undefined,
 });
+
+const capabilityRequired = (_rule: unknown, value: unknown, callback: (error?: Error) => void) => {
+  if (custom.modelType !== ModelType.LLM) {
+    callback();
+    return;
+  }
+  if (value === true || value === false) {
+    callback();
+    return;
+  }
+  callback(new Error(t('AGENT_PH_CAPABILITY', '请选择是或否')));
+};
 
 const customRules: FormRules = {
   modelName: [{ required: true, message: t('G2_PH_MODEL_NAME', '请输入模型名称'), trigger: 'blur' }],
@@ -486,6 +576,20 @@ const customRules: FormRules = {
   provider: [{ required: true, message: t('AGENT_PH_PROVIDER', '请输入供应商'), trigger: 'blur' }],
   protocol: [{ required: true, message: t('AGENT_PH_PROTOCOL', '请选择协议'), trigger: 'change' }],
   baseUrl: [{ required: true, message: t('AGENT_PH_ENDPOINT', '请输入服务地址'), trigger: 'blur' }],
+  vision: [{ validator: capabilityRequired, trigger: 'change' }],
+  video: [{ validator: capabilityRequired, trigger: 'change' }],
+  toolCalling: [{ validator: capabilityRequired, trigger: 'change' }],
+  reasoning: [{ validator: capabilityRequired, trigger: 'change' }],
+};
+
+const onCustomModelTypeChange = () => {
+  if (custom.modelType !== ModelType.LLM) {
+    custom.vision = undefined;
+    custom.video = undefined;
+    custom.toolCalling = undefined;
+    custom.reasoning = undefined;
+    customFormRef.value?.clearValidate(['vision', 'video', 'toolCalling', 'reasoning']);
+  }
 };
 
 const currentModelType = computed(() => {
@@ -599,7 +703,14 @@ const handlePageChange = (page: number) => {
 };
 
 const resetParams = () => {
-  Object.assign(params, { temperature: 0, topP: 1, maxTokens: 4096, timeoutMs: 120000 });
+  Object.assign(params, { maxTokens: undefined, contextWindow: undefined, extraBody: null });
+};
+
+const resetCapabilities = () => {
+  custom.vision = undefined;
+  custom.video = undefined;
+  custom.toolCalling = undefined;
+  custom.reasoning = undefined;
 };
 
 const openCreate = async (mode: 'market' | 'custom') => {
@@ -623,7 +734,7 @@ const openCreate = async (mode: 'market' | 'custom') => {
     Object.assign(custom, {
       catalogId: undefined,
       modelName: '',
-      modelType: 'LLM',
+      modelType: ModelType.LLM,
       provider: '',
       protocol: 'OPENAI',
       baseUrl: '',
@@ -631,6 +742,7 @@ const openCreate = async (mode: 'market' | 'custom') => {
       apiKeyConfigured: false,
       description: '',
     });
+    resetCapabilities();
     customDialogVisible.value = true;
   }
 };
@@ -641,22 +753,25 @@ const openEdit = (row: ModelServiceProfile) => {
   formOrganId.value = row.organId ?? undefined;
   Object.assign(profile, { displayName: row.displayName || '', selectable: row.selectable !== false });
   Object.assign(params, {
-    temperature: Number(row.temperature ?? 0),
-    topP: Number(row.topP ?? 1),
-    maxTokens: row.maxTokens ?? 4096,
-    timeoutMs: row.timeoutMs || 120000,
+    maxTokens: row.maxTokens ?? undefined,
+    contextWindow: row.contextWindow ?? undefined,
+    extraBody: row.extraBody ?? null,
   });
   if (row.resourceType === 'CUSTOM') {
     Object.assign(custom, {
       catalogId: row.catalogId,
       modelName: row.modelName || '',
-      modelType: row.modelType || 'LLM',
+      modelType: row.modelType || ModelType.LLM,
       provider: row.provider || '',
       protocol: row.protocol || 'OPENAI',
       baseUrl: row.baseUrl || '',
       apiKey: '',
       apiKeyConfigured: !!row.apiKeyConfigured,
       description: row.description || '',
+      vision: row.vision ?? undefined,
+      video: row.video ?? undefined,
+      toolCalling: row.toolCalling ?? undefined,
+      reasoning: row.reasoning ?? undefined,
     });
     customDialogVisible.value = true;
   } else {
@@ -717,10 +832,9 @@ const submitMarket = async () => {
         catalogId: editRow.value.catalogId,
         displayName,
         selectable: profile.selectable,
-        temperature: params.temperature,
-        topP: params.topP,
-        maxTokens: params.maxTokens,
-        timeoutMs: params.timeoutMs,
+        maxTokens: params.maxTokens ?? null,
+        contextWindow: params.contextWindow ?? null,
+        extraBody: params.extraBody ?? null,
       });
     } else {
       if (!selectedCatalogId.value) {
@@ -736,10 +850,9 @@ const submitMarket = async () => {
         catalogId: selectedCatalogId.value,
         displayName,
         selectable: profile.selectable,
-        temperature: params.temperature,
-        topP: params.topP,
-        maxTokens: params.maxTokens,
-        timeoutMs: params.timeoutMs,
+        maxTokens: params.maxTokens ?? null,
+        contextWindow: params.contextWindow ?? null,
+        extraBody: params.extraBody ?? null,
       });
     }
     ElMessage.success(t('G2_MSG_SAVE_OK', '保存成功'));
@@ -771,11 +884,16 @@ const submitCustom = async () => {
       protocol: custom.protocol,
       baseUrl: custom.baseUrl,
       description: custom.description,
-      temperature: params.temperature,
-      topP: params.topP,
-      maxTokens: params.maxTokens,
-      timeoutMs: params.timeoutMs,
+      maxTokens: params.maxTokens ?? null,
+      contextWindow: params.contextWindow ?? null,
+      extraBody: params.extraBody ?? null,
     };
+    if (custom.modelType === ModelType.LLM) {
+      payload.vision = custom.vision;
+      payload.video = custom.video;
+      payload.toolCalling = custom.toolCalling;
+      payload.reasoning = custom.reasoning;
+    }
     if (custom.apiKey.trim()) payload.apiKey = custom.apiKey.trim();
     if (isEdit.value && editRow.value) {
       payload.id = editRow.value.id;
@@ -978,5 +1096,9 @@ onMounted(() => {
 .model_service_profile-page__picked-name {
   font-weight: 600;
   margin-bottom: 4px;
+}
+
+.model_service_profile-page__cap {
+  margin: 2px 4px 2px 0;
 }
 </style>

@@ -19,10 +19,13 @@ export interface ModelServiceProfile extends BaseVo {
   protocol?: string;
   baseUrl?: string;
   apiKeyConfigured?: boolean;
-  temperature?: number | string | null;
-  topP?: number | string | null;
   maxTokens?: number | null;
-  timeoutMs?: number | null;
+  contextWindow?: number | null;
+  extraBody?: Record<string, unknown> | null;
+  vision?: boolean | null;
+  video?: boolean | null;
+  toolCalling?: boolean | null;
+  reasoning?: boolean | null;
   status: string;
   description?: string | null;
 }
@@ -40,10 +43,13 @@ export interface ModelServiceProfilePayload {
   protocol?: string;
   baseUrl?: string;
   apiKey?: string;
-  temperature?: number | string;
-  topP?: number | string;
-  maxTokens?: number;
-  timeoutMs?: number;
+  vision?: boolean | null;
+  video?: boolean | null;
+  toolCalling?: boolean | null;
+  reasoning?: boolean | null;
+  maxTokens?: number | null;
+  contextWindow?: number | null;
+  extraBody?: Record<string, unknown> | null;
   description?: string;
 }
 
