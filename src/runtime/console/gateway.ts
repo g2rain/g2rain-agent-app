@@ -11,6 +11,6 @@ export const Gateway = {
   STUDIO: '/studio',
   /** g2rain-agent-runtime */
   HARNESS: '/harness',
-  /** g2rain-mcp-registry（前缀待最终确认） */
-  MCP: '/mcp',
+  /** g2rain-mcp-registry */
+  MCP: '/tools',
 } as const;
